@@ -70,6 +70,26 @@ const Workers = {
       ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(3.2, -7); ctx.stroke();
       hand(-3, -7.2);
       ctx.fillStyle = '#95a5a6'; ctx.fillRect(2, -7.5, 3, 3.2); ctx.strokeStyle = '#7f8c8d'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.arc(3.5, -7.5, 1.6, Math.PI, 0); ctx.stroke();
+    } else if (pose === 'water') {
+      const tilt = Math.sin(t * 0.6) * 0.2 + 0.5;
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4, -8.5); ctx.stroke();
+      hand(-3, -7.2); hand(4, -8.3);
+      ctx.save(); ctx.translate(5, -8); ctx.rotate(tilt);
+      ctx.fillStyle = '#4caf50'; ctx.fillRect(-1, -2, 4, 3.4); ctx.fillRect(3, -1.4, 3, 0.8);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(120,190,255,.8)';
+      for (let k = 0; k < 3; k++) { const yy = ((t * 6 + k * 3) % 8); ctx.fillRect(9 + k * 0.6, -6 + yy, 0.7, 1.2); }
+    } else if (pose === 'harvest') {
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.6); ctx.lineTo(-2.8, -8.6); ctx.moveTo(2.4, -11.6); ctx.lineTo(2.8, -8.6); ctx.stroke();
+      ctx.fillStyle = '#b5793f'; ctx.beginPath(); ctx.moveTo(-4, -9.5); ctx.lineTo(4, -9.5); ctx.lineTo(3, -5.5); ctx.lineTo(-3, -5.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = o.cropCol || '#f1c40f'; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(k * 1.4, -10, 1.2, 0, 7); ctx.fill(); }
+    } else if (pose === 'pick') {
+      const a = Math.abs(Math.sin(t * 1.4));
+      const hx = 3, hy = -9.5 - a * 5;
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(hx - 1, hy + 1); ctx.moveTo(2.4, -11.8); ctx.lineTo(hx, hy); ctx.stroke();
+      hand(hx, hy);
+      ctx.strokeStyle = '#7a4e2d'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 3, hy - 3 + a * 6); ctx.stroke();
+      ctx.strokeStyle = '#7f8c8d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(hx + 1, hy - 5 + a * 6); ctx.quadraticCurveTo(hx + 4, hy - 4 + a * 6, hx + 5.5, hy - 1 + a * 6); ctx.stroke();
     } else if (pose === 'wave') {
       const a = Math.sin(t * 2) * 1.5;
       ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4 + a, -15); ctx.stroke();
@@ -84,7 +104,8 @@ const Workers = {
     ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(0, -16.4, 2.8, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
     if (!o.fem) ctx.fillRect(-2.8, -17, 1.1, 2.2);
     ctx.fillStyle = '#2a1a10'; ctx.fillRect(1.1, -16.1, 0.7, 0.7);
-    if (o.helmet) { ctx.fillStyle = '#f5c518'; ctx.beginPath(); ctx.arc(0, -16.6, 3.1, Math.PI, 0); ctx.fill(); ctx.fillRect(-3.6, -16.8, 7.2, 0.9); }
+    if (o.cap) { ctx.fillStyle = o.cap; ctx.beginPath(); ctx.arc(0, -16.8, 2.9, Math.PI, 0); ctx.fill(); ctx.fillRect(0, -17.2, 3.6, 0.9); }
+    if (o.helmet) { ctx.fillStyle = o.helmetCol || '#f5c518'; ctx.beginPath(); ctx.arc(0, -16.6, 3.1, Math.PI, 0); ctx.fill(); ctx.fillRect(-3.6, -16.8, 7.2, 0.9); }
     if (o.strawHat) { ctx.fillStyle = '#e6c26b'; ctx.beginPath(); ctx.ellipse(0, -17.4, 5, 1.4, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(0, -17.6, 2.4, Math.PI, 0); ctx.fill(); }
     if (o.old && pose === 'walk') { ctx.strokeStyle = '#7a5537'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(3.4 + swing, -7); ctx.lineTo(4, 0); ctx.stroke(); }
     ctx.restore();
@@ -102,7 +123,7 @@ const Workers = {
     const busy = new Set(Commute.agents.map(a => a.pid));
     const take = arr => arr.filter(p => !busy.has(p.id) && Life.alive(p));
     const add = (p, b, kind, gx, gy, extra = {}) => {
-      if (this.list.length >= 46) return;
+      if (this.list.length >= 90) return;
       busy.add(p.id);
       this.list.push(Object.assign({ pid: p.id, b: b.id, kind, gx, gy, ph: Math.random() * 6, look: p.look, fem: p.g === 'f', kid: Life.age(p) < 13, old: Life.age(p) >= 65, age: 0 }, extra));
     };
@@ -121,7 +142,11 @@ const Workers = {
     // 2) workplaces
     const fields = Game.s.buildings.filter(b => b.type === 'field' && visible(b));
     const farmers = take(Life.workers.get('farm') || []);
-    fields.forEach((f, i) => { const p = farmers[i % Math.max(1, farmers.length)]; if (p && i < farmers.length * 2 && !busy.has(p.id)) add(p, f, 'farm', f.gx + 0.5, f.gy + 0.55, { strawHat: true }); });
+    fields.forEach((f, i) => {
+      const p = farmers[i]; if (!p || busy.has(p.id)) return;
+      const st = Game.fieldState(f);
+      add(p, f, st === 'ready' ? 'harvest' : st === 'growing' ? 'water' : 'farm', f.gx + 0.5, f.gy + 0.55, { strawHat: true, cropCol: f.crop ? '#f1c40f' : null });
+    });
     for (const b of Game.s.buildings) {
       if (b.cons !== undefined || !visible(b)) continue;
       const d = BUILDINGS[b.type];
@@ -131,14 +156,29 @@ const Workers = {
         kids.forEach((p, i) => add(p, b, 'play', b.gx + d.w / 2, b.gy + d.h + 0.6, { r: 0.6 + (i % 3) * 0.25, bag: false }));
       }
       if (!staff.length) continue;
-      if (b.type === 'farmplot') staff.slice(0, 3).forEach((p, i) => add(p, b, 'farm', b.gx + 0.4 + i * 0.6, b.gy + 0.6 + (i % 2) * 0.7, { strawHat: true }));
+      if (b.type === 'farmplot') {
+        const cyc = ((Life.month() % 3) + (Date.now() - Game.s.life.lastReal) / LIFE.MONTH_MS) / 3;
+        const kind = cyc < 0.3 ? 'farm' : cyc < 0.85 ? 'water' : 'harvest';
+        const owner = Life.get(b.owner);
+        const crew = owner && !busy.has(owner.id) && Life.alive(owner) ? [owner, ...staff] : staff;
+        crew.slice(0, 4).forEach((p, i) => add(p, b, kind, b.gx + 0.4 + (i % 2) * 1.0, b.gy + 0.5 + Math.floor(i / 2) * 0.9, { strawHat: true }));
+        continue;
+      }
+      if (b.type === 'mine') { staff.slice(0, 3).forEach((p, i) => add(p, b, 'pick', b.gx + 0.8 + i * 0.6, b.gy + d.h + 0.1, { helmet: true, helmetCol: '#e67e22' })); continue; }
+      if (b.type === 'hospital') { staff.slice(0, 2).forEach((p, i) => add(p, b, 'stand', b.gx + d.w * (0.4 + i * 0.3), b.gy + d.h + 0.2, { vest: '#ffffff' })); continue; }
+      if (b.type === 'police') { staff.slice(0, 2).forEach((p, i) => add(p, b, i ? 'wave' : 'stand', b.gx + d.w * (0.4 + i * 0.3), b.gy + d.h + 0.2, { vest: '#2d4f80', cap: '#1d3557' })); continue; }
+      if (b.type === 'firehouse') { staff.slice(0, 2).forEach((p, i) => add(p, b, 'stand', b.gx + d.w * (0.4 + i * 0.3), b.gy + d.h + 0.2, { vest: '#c0392b', helmet: true, helmetCol: '#c0392b' })); continue; }
+      if (b.type === 'school' || b.type === 'university') { add(staff[0], b, 'wave', b.gx + d.w * 0.3, b.gy + d.h + 0.3, { vest: '#6c5ce7' }); continue; }
       else if (d.animal) add(staff[0], b, 'ranch', b.gx + 1.6, b.gy + 0.9);
       else if (d.cat === 'factory') {
-        add(staff[0], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.2, { span: 1.1 });
-        if (staff[1]) add(staff[1], b, 'stand', b.gx + d.w * 0.85, b.gy + d.h + 0.15);
+        add(staff[0], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.2, { span: 1.1, vest: '#2e86de' });
+        if (staff[1]) add(staff[1], b, 'hammer', b.gx + d.w * 0.85, b.gy + d.h + 0.15, { vest: '#2e86de' });
+        if (staff[2]) add(staff[2], b, 'carry', b.gx + d.w + 0.2, b.gy + d.h * 0.5, { span: 0.8, vest: '#2e86de' });
+        if (staff[3]) add(staff[3], b, 'stand', b.gx + d.w * 0.2, b.gy + d.h + 0.2, { vest: '#2e86de' });
       } else if (d.biz) {
-        add(staff[0], b, 'sweep', b.gx + d.w * 0.35, b.gy + d.h + 0.18);
-        if (staff[1]) add(staff[1], b, 'wave', b.gx + d.w * 0.75, b.gy + d.h + 0.16);
+        add(staff[0], b, 'sweep', b.gx + d.w * 0.35, b.gy + d.h + 0.18, { vest: '#ffffff' });
+        if (staff[1]) add(staff[1], b, 'wave', b.gx + d.w * 0.75, b.gy + d.h + 0.16, { vest: '#ffffff' });
+        if (staff[2]) add(staff[2], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.35, { span: 0.6 });
       } else if (d.cat === 'community' || b.type === 'townhall' || b.type === 'barn' || b.type === 'orders') {
         add(staff[0], b, b.type === 'barn' || b.type === 'orders' ? 'carry' : 'stand', b.gx + d.w * 0.6, b.gy + d.h + 0.2, { span: 0.8 });
       }
@@ -165,7 +205,7 @@ const Workers = {
   pos(w) {
     const t = Render.t + w.ph;
     switch (w.kind) {
-      case 'farm': return [w.gx + Math.sin(t * 0.25) * 0.25, w.gy];
+      case 'farm': case 'water': case 'harvest': return [w.gx + Math.sin(t * 0.25) * 0.25, w.gy];
       case 'carry': return [w.gx + Math.sin(t * 0.45) * (w.span || 1), w.gy];
       case 'play': return [w.gx + Math.cos(t * 0.9) * w.r, w.gy + Math.sin(t * 0.9) * w.r * 0.6];
       case 'build': return [w.gx + Math.sin(t * 0.2) * 0.15, w.gy];
@@ -176,14 +216,14 @@ const Workers = {
     const [gx, gy] = this.pos(w);
     const p = Render.tileToWorld(gx, gy);
     const t = Render.t * 3 + w.ph;
-    const pose = { farm: 'hoe', build: 'hammer', carry: 'carry', sweep: 'sweep', ranch: 'bucket', wave: 'wave', play: 'walk', stand: 'stand' }[w.kind];
+    const pose = { farm: 'hoe', water: 'water', harvest: 'harvest', pick: 'pick', hammer: 'hammer', build: 'hammer', carry: 'carry', sweep: 'sweep', ranch: 'bucket', wave: 'wave', play: 'walk', stand: 'stand' }[w.kind];
     const dx = w.kind === 'carry' ? Math.cos((Render.t + w.ph) * 0.45) : w.kind === 'play' ? -Math.sin((Render.t + w.ph) * 0.9) : 1;
     this.drawPerson(ctx, p[0], p[1], Object.assign({}, w, { pose, t: w.kind === 'play' || w.kind === 'carry' ? Render.t * 8 + w.ph : t, flip: dx < 0, alpha: Math.min(1, w.age / 0.6) }));
     if (w.kind === 'build' && Math.random() < 0.04) Render.particles.push({ x: p[0] + 5, y: p[1] - 12, vx: (Math.random() - 0.5) * 30, vy: -20, g: 80, life: 0, max: 0.4, c: '#ffd23f', s: 1.2, kind: 'spark' });
     if (w.kind === 'farm' && Math.random() < 0.03) Render.particles.push({ x: p[0] + 6, y: p[1], vx: (Math.random() - 0.5) * 20, vy: -12, g: 50, life: 0, max: 0.5, c: '#8a5a2e', s: 1.4, kind: 'dust' });
     // job icon above the head when zoomed in
     if (Render.cam.zoom > 1.3) {
-      const icon = { farm: '🌾', build: '🔨', carry: '📦', sweep: '🧹', ranch: '🪣', wave: '👋', play: '⚽', stand: '💼' }[w.kind];
+      const icon = { farm: '🌱', water: '💧', harvest: '🧺', pick: '⛏️', hammer: '🔧', build: '🔨', carry: '📦', sweep: '🧹', ranch: '🐄', wave: '👋', play: '⚽', stand: '💼' }[w.kind];
       const img = Sprites.emoji(icon, 24);
       ctx.globalAlpha = 0.9; ctx.drawImage(img, p[0] - 5, p[1] - 33, 10, 10); ctx.globalAlpha = 1;
     }
@@ -192,6 +232,24 @@ const Workers = {
 
 /* ---------- integrate: draw workers, door fades, tapping ---------- */
 (function patch() {
+  Commute.target = function () {
+    const base = { morning: 14, day: 5, evening: 12, night: 2 }[Life.dayPart()];
+    return Math.min(base, Math.ceil(Life.livingCount * 0.4));
+  };
+  // highlight for proposed streets / land shown from the Permits Office
+  const baseFlat = Render.drawFlat;
+  Render.drawFlat = function (ctx, view) {
+    baseFlat.call(this, ctx, view);
+    const hl = this.hl;
+    if (hl && Date.now() < hl.until) {
+      const a = 0.35 + Math.sin(this.t * 6) * 0.15;
+      ctx.fillStyle = `rgba(255,210,60,${a})`;
+      for (const [x, y] of hl.tiles) {
+        const P = (p, q) => this.tileToWorld(p, q);
+        ctx.beginPath(); ctx.moveTo(...P(x, y)); ctx.lineTo(...P(x + 1, y)); ctx.lineTo(...P(x + 1, y + 1)); ctx.lineTo(...P(x, y + 1)); ctx.closePath(); ctx.fill();
+      }
+    } else this.hl = null;
+  };
   // walkers use the richer renderer and fade in/out at doors
   Commute.drawAgent = function (ctx, a) {
     const [gx, gy] = this.pos(a);

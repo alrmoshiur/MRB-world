@@ -89,7 +89,7 @@ const MRB = {
       UI.askTownName(true);
     } else {
       if (this.founded) this.showFounders();
-      else if (!Game.s.seen5) { Game.s.seen5 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
+      else if (!Game.s.seen6) { Game.s.seen5 = Game.s.seen6 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
       const ready = Game.s.buildings.filter(b => b.type === 'field' && Game.fieldState(b) === 'ready').length;
       if (ready) UI.toast(`${ready} field${ready > 1 ? 's are' : ' is'} ready to harvest!`, '🌾');
       if (Game.dailyAvailable()) setTimeout(() => UI.openDaily(), 700);

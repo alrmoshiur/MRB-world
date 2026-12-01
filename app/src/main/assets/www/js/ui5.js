@@ -40,12 +40,11 @@ Object.assign(UI, {
   showWhatsNew() {
     this.showModal(`<div class="ribbon">What's new</div>
       <div style="text-align:left;font-size:14px;line-height:1.6;color:var(--ink-soft);font-weight:500">
-      👷 <b>People work where you can see them</b> — farmers in fields, builders on construction sites, factory hands, shopkeepers and children at school.<br>
-      🚪 <b>Walkers use doors</b> — they come out of their homes and go into their workplace.<br>
-      💵 <b>Earnings pop up</b> above working citizens.<br>
-      📍 <b>Find anyone</b> — open a profile and tap “Find on map” to follow them.<br>
-      🏡 <b>Premium homes & roads</b> — gardens, tiled roofs, detailed windows, textured streets.<br>
-      📰 <b>Town news ticker</b> at the bottom — tap it for the full news.</div>
+      📱 <b>Landscape screen</b> — the game now plays sideways for a wider view of your town.<br>
+      🏗️ <b>Citizens develop the town</b> — rich citizens pay from their own bank accounts to buy new land, lay new streets and build schools, clinics, cinemas, mines and factories, and they earn from them.<br>
+      📝 <b>You only give permission</b> — every project waits in the Permits Office. If you don't decide within <b>30 minutes</b>, it is approved automatically.<br>
+      👷 <b>Every job is visible</b> — farmers ploughing, watering and harvesting, builders, miners, doctors, teachers, factory hands and shopkeepers at work.<br>
+      🏡 <b>Families build their own homes</b> and pay for their plots; land money goes to the developer who owns the land.</div>
       <div class="actions"><button class="btn btn-green btn-xl" data-act="closeModal">Great!</button></div>`);
   },
 });

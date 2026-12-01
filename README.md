@@ -2,7 +2,16 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v5.0.0.apk`](dist/MRB-World-v5.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v6.0.0.apk`](dist/MRB-World-v6.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 6.0: citizens build the town
+
+- **Landscape:** the game runs in landscape (either way up). The HUD, side buttons, quest card, news ticker and panels are laid out for a wide, short screen.
+- **Citizen-funded development:** wealthy, ambitious citizens pay from their own bank balance to buy new land next to town, lay streets through it and sell the plots to families. Others pay for new streets on unused town land. New land shows on the map as theirs, and plot sales go to their account.
+- **More private projects:** besides farms, shops and factories, citizens can now apply to open private mines, schools, clinics, libraries and cinemas, and earn from them. Civic projects are capped by population so the town doesn't fill up with schools.
+- **You only give permission:** every project goes to the 📝 Permits Office with the applicant's money, the jobs it creates and what the town receives. A permit that waits **30 minutes** (60 game months) is approved automatically. Applicants save for their project while waiting and don't spend that money on cars or luxuries. If there is no free plot, the applicant also pays for an access road.
+- **Families build their own homes:** citizens buy a plot with their own money and build a house. The land price goes to the developer who owns that land, or to the town.
+- **Every job is visible:** farmers plough, water and harvest the fields, builders work on every site, miners dig, teachers, doctors, police and firefighters work at their buildings, and factory hands and shopkeepers work at theirs. Fewer people just walk along the roads.
 
 ## What's new in 5.0: a town at work
 

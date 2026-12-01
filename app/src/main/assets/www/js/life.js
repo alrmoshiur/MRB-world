@@ -633,13 +633,11 @@ const Life = {
         this.pay(h, land + cost);
         const b = Game.makeBuilding(type, spot.gx, spot.gy);
         b.owner = h.id; b.value = cost + land;
-        b.consM = this.month() + Math.ceil((BUILDINGS[type].build || 10) / 15) + 1;
+        b.consM = this.month() + Math.ceil((BUILDINGS[type].build || 10) / 10) + 2;
         b.cons = Date.now() + (b.consM - this.month()) * LIFE.MONTH_MS;
         delete b.rentAt;
         Game.s.buildings.push(b); Game.dirtyGrid = true;
-        Game.addCoins(land);
-        this.L.stats.landSold += land;
-        this.addLedger('land', h.id, 'town', land, `Plot at (${spot.gx},${spot.gy})`);
+        this.payLand(h, land, spot.gx, spot.gy, `Plot at (${spot.gx},${spot.gy})`);
         this.addLedger('construction', h.id, 'builders', cost, `${BUILDINGS[type].name} #${b.id}`);
         this.addEv(h, `Bought land for ${land} coins and started building a ${BUILDINGS[type].name}`);
         L_inc('housesBuilt');

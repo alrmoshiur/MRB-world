@@ -165,7 +165,7 @@ const Cloud = {
     }));
   },
   permitsList() {
-    return (Game.s.life.permits || []).slice(0, 80).map(a => ({ id: a.id, by: a.by, applicant: Life.name(Life.get(a.by)), type: BUILDINGS[a.type].name, name: a.name,
+    return (Game.s.life.permits || []).slice(0, 80).map(a => ({ id: a.id, by: a.by, applicant: Life.name(Life.get(a.by)), type: a.kind === 'expand' ? 'Land expansion' : a.kind === 'road' ? 'New street' : BUILDINGS[a.type].name, name: a.name,
       investment: a.inv, jobs: a.jobs, applied: Life.dateStr(a.m), status: a.st }));
   },
   properties() {

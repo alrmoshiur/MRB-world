@@ -22,8 +22,11 @@ const WEALTH_CLASSES = [
 // private farm plot (only citizens build these)
 BUILDINGS.farmplot = { name: 'Private Farm', cat: 'farm', w: 2, h: 2, cost: 150, level: 1, xp: 0, privateOnly: true, desc: 'A family farm run by a citizen.' };
 JOBS.farmplot = [2, 'Farm Hand', 600, 0];
+const AUTO_APPROVE_MONTHS = 60;  // 30 real minutes
 const ENT_TYPES = ['farmplot', 'coop', 'cowshed', 'sheepfold', 'pigsty', 'apiary', 'bakery', 'feedmill', 'dairy', 'sweets', 'textile', 'juicebar',
-  'fastfood', 'grill', 'soapworks', 'toyfactory', 'cafe', 'grocery', 'boutique', 'restaurant', 'spa', 'toystore', 'hotel'];
+  'fastfood', 'grill', 'soapworks', 'toyfactory', 'cafe', 'grocery', 'boutique', 'restaurant', 'spa', 'toystore', 'hotel',
+  'mine', 'school', 'hospital', 'library', 'cinema'];
+const PRIVATE_NAMES = { school: 'Private School', hospital: 'Clinic', library: 'Book House', cinema: 'Cinema Hall', mine: 'Mining Co.', farmplot: 'Family Farm' };
 
 Object.assign(Life, {
   /* ================= personality ================= */
@@ -69,6 +72,8 @@ Object.assign(Life, {
     const m = this.month();
     const roads = Game.s.buildings.filter(b => b.type === 'road').length;
     let salesTax = 0;
+    // citizens waiting for a permit keep their savings for the project
+    const saving = new Set((Game.s.life.permits || []).filter(a => a.st === 'pending').map(a => a.by));
     for (const p of this.living) {
       this.ensureTraits(p);
       if (this.ageM(p) < 216) continue;
@@ -76,11 +81,11 @@ Object.assign(Life, {
       // discretionary spending grows with income and wealth, shrinks with thrift
       const monthlyIncome = (p.incY || 0) / Math.max(1, (m % 12) + 1);
       const spend = Math.max(0, monthlyIncome * 0.35 + p.bal * 0.003) * (1.15 - thrift);
-      const s = Math.min(p.bal * 0.5, spend);
+      const s = saving.has(p.id) ? 0 : Math.min(p.bal * 0.5, spend);
       if (s > 0) { p.bal -= s; salesTax += s * 0.05; p.spent = (p.spent || 0) + s; }
       if (p.car) p.bal = Math.max(0, p.bal - VEHICLES[p.car.m].upkeep);
       // buying a car
-      if (roads >= 8 && this.ageM(p) >= 240 && (p.job || this.ownsBusiness(p)) && R.rnd() < 0.04) {
+      if (roads >= 8 && !saving.has(p.id) && this.ageM(p) >= 240 && (p.job || this.ownsBusiness(p)) && R.rnd() < 0.04) {
         const budget = p.bal * (0.25 + (1 - thrift) * 0.25);
         const cur = p.car ? VEHICLES[p.car.m].price : 0;
         const pick = Object.keys(VEHICLES).filter(k => VEHICLES[k].price <= budget && VEHICLES[k].price > cur * 1.8).pop();
@@ -165,15 +170,23 @@ Object.assign(Life, {
     const L = this.L;
     L.permits = L.permits || [];
     const m = this.month();
+    // a permit the Mayor leaves pending for 30 minutes (60 game months) is approved automatically
     for (const a of L.permits) {
-      if (a.st === 'pending' && m - a.m > 24) {
-        a.st = 'expired';
-        const p = this.get(a.by);
-        if (this.alive(p)) { p.rej = m; this.addEv(p, `Gave up waiting for a permit to open a ${BUILDINGS[a.type].name}`); }
+      if (a.st === 'pending' && m - a.m >= AUTO_APPROVE_MONTHS) {
+        const err = this.approve(a);
+        a.auto = true;
+        if (err && /land/i.test(err) && a.st === 'pending' && (a.retries || 0) < 6) {
+          // approved, but waiting for land: try again in 6 minutes and tell developers land is needed
+          a.retries = (a.retries || 0) + 1; a.m = m - AUTO_APPROVE_MONTHS + 12; L.noLand = m; a.waitLand = true;
+          continue;
+        }
+        if (err) { a.st = 'expired'; a.why = err; }
+        else this.addNews('approved', `${a.name} was approved automatically after 30 minutes. ✅`, [a.by]);
       }
     }
+    if (this.devApplications) this.devApplications();
     const pending = L.permits.filter(a => a.st === 'pending').length;
-    if (pending >= 4 || this.livingCount < 6) return;
+    if (pending >= 5 || this.livingCount < 6) return;
     const sm = this._sumCache && Date.now() - this._sumT < 2000 ? this._sumCache : (this._sumCache = this.summary(), this._sumT = Date.now(), this._sumCache);
     const jobless = sm.adults ? sm.unemployed / sm.adults : 0;
     const types = ENT_TYPES.filter(t => BUILDINGS[t].level <= Game.s.level);
@@ -189,12 +202,15 @@ Object.assign(Life, {
       const own = this.jobType(p);
       const counts = {};
       for (const b of Game.s.buildings) counts[b.type] = (counts[b.type] || 0) + 1;
-      const options = types.filter(t => this.investment(t) <= p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5);
+      const civic = ['school', 'hospital', 'library', 'cinema', 'mine'];
+      const options = types.filter(t => this.investment(t) <= p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5
+        && (!civic.includes(t) || (counts[t] || 0) < 1 + Math.floor(this.livingCount / 150))
+        && !L.permits.some(x => x.st === 'pending' && x.type === t));
       if (!options.length) continue;
       const type = options.includes(own) && R.rnd() < 0.6 ? own : options.sort((x, y) => (counts[x] || 0) - (counts[y] || 0) || R.rnd() - 0.5)[0];
       const spot = this.findPlot(type, true);
       const inv = this.investment(type);
-      const name = type === 'farmplot' ? `${p.ln} Family Farm` : `${p.ln} ${BUILDINGS[type].name}`;
+      const name = `${p.ln} ${PRIVATE_NAMES[type] || BUILDINGS[type].name}`;
       const app = { id: (L.permitSeq = (L.permitSeq || 0) + 1), by: p.id, type, name, inv, jobs: Math.floor(JOBS[type] ? JOBS[type][0] : 2), m, st: 'pending', gx: spot ? spot.gx : null, gy: spot ? spot.gy : null };
       L.permits.unshift(app);
       if (L.permits.length > 80) L.permits.length = 80;
@@ -217,8 +233,8 @@ Object.assign(Life, {
     let need = app.inv;
     const fromP = Math.min(p.bal, need); p.bal -= fromP; need -= fromP;
     if (need > 0 && sp) sp.bal -= need;
-    Game.addCoins(land + fee);
-    this.L.stats.landSold += land;
+    Game.addCoins(fee);
+    this.payLand(p, land, spot.gx, spot.gy, `Business plot for ${app.name}`);
     const b = Game.makeBuilding(app.type, spot.gx, spot.gy);
     b.owner = p.id; b.priv = true;
     b.ent = { name: app.name, invest: app.inv, founded: this.month(), value: app.inv, wm: +(0.9 + (100 - p.tr[1]) / 300).toFixed(2), crop: R.pick(Object.keys(CROPS).filter(c => CROPS[c].level <= Game.s.level)) };
@@ -229,7 +245,6 @@ Object.assign(Life, {
     p.job = b.id;
     app.st = 'approved'; app.bid = b.id; app.decided = this.month();
     this.addEv(p, `The Mayor approved the permit! Started building ${app.name}`);
-    this.addLedger('land', p.id, 'town', land, `Business plot for ${app.name}`);
     this.addLedger('permit', p.id, 'town', fee, `Permit fee: ${app.name}`);
     this.addLedger('construction', p.id, 'builders', app.inv - land, app.name);
     this.addNews('approved', `The Mayor approved ${app.name}. Construction has begun! 🏗️`, [p.id]);

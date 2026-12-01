@@ -8,21 +8,26 @@ Object.assign(UI, {
       const all = Game.s.life.permits || [];
       const pend = all.filter(a => a.st === 'pending');
       let h = `<div class="card" style="flex-direction:row;gap:10px;text-align:left;margin-bottom:10px"><div class="ic" style="font-size:30px;height:auto">🏛️</div>
-        <div style="flex:1"><div class="nm">Citizens ask your permission to build</div><div class="muted" style="font-size:12px">Approved projects are <b>privately owned</b>: the citizen invests, hires workers and keeps the profit (and pays 15% business tax). You receive the land price and a permit fee. Buildings you build yourself belong to the government.</div></div></div>`;
+        <div style="flex:1"><div class="nm">Citizens ask your permission to build</div><div class="muted" style="font-size:12px">Citizens pay for everything from their own bank accounts: businesses, factories, schools, clinics, new streets and even new land. Approved projects are <b>privately owned</b> and earn their owner money (15% business tax goes to you). If you don't decide within <b>30 minutes</b>, a permit is approved automatically. Buildings you build yourself belong to the government.</div></div></div>`;
       if (!pend.length) h += '<p class="muted" style="text-align:center;margin:16px 0">No applications waiting. Ambitious citizens apply when they have saved enough money.</p>';
       for (const a of pend) {
         const p = Life.get(a.by);
-        const d = BUILDINGS[a.type];
-        const land = Life.landPrice() * d.w * d.h, fee = Life.permitFee(a.type);
+        const dev = a.kind === 'road' || a.kind === 'expand';
+        const d = dev ? null : BUILDINGS[a.type];
+        const youGet = a.kind === 'expand' ? Game.expandCost().coins : a.kind === 'road' ? 0 : Life.landPrice() * d.w * d.h + Life.permitFee(a.type);
+        const left = Math.max(0, (a.m + AUTO_APPROVE_MONTHS - Life.month()) * LIFE.MONTH_MS / 60000);
+        const what = a.kind === 'road' ? `New street · ${a.tiles.length} road tiles` : a.kind === 'expand' ? 'Land expansion + streets' : d.name;
+        const pic = dev ? `<div class="em" style="font-size:44px;width:70px;text-align:center">${a.kind === 'road' ? '🛣️' : '🌳'}</div>` : `<img src="${this.thumb(a.type)}" style="width:70px;height:56px;object-fit:contain">`;
         h += `<div class="card permit" style="text-align:left;align-items:stretch;gap:6px;margin-bottom:10px">
-          <div class="row" style="gap:10px"><img src="${this.thumb(a.type)}" style="width:70px;height:56px;object-fit:contain">
-          <div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="muted" style="font-size:12px">${d.name} · applied ${Life.dateStr(a.m)}</div>
+          <div class="row" style="gap:10px">${pic}
+          <div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="muted" style="font-size:12px">${what} · applied ${Life.dateStr(a.m)}</div>
           ${p ? this.chipP(p.id) : ''}</div></div>
-          <div class="row wrap" style="gap:4px"><span class="chip">💰 Investment ${COIN}${fmt(a.inv)}</span><span class="chip">💼 ${a.jobs} new jobs</span>
-          <span class="chip ok">You get ${COIN}${fmt(land + fee)}</span>${p ? `<span class="chip">${this.wealthChip(p)}</span>` : ''}</div>
+          <div class="row wrap" style="gap:4px"><span class="chip">💰 Their money ${COIN}${fmt(a.inv)}</span>${a.jobs ? `<span class="chip">💼 ${a.jobs} new jobs</span>` : ''}
+          <span class="chip ok">${youGet ? `Town gets ${COIN}${fmt(youGet)}` : 'Free for the town'}</span>${p ? `<span class="chip">${this.wealthChip(p)}</span>` : ''}
+          <span class="chip">⏳ Auto-approves in ${Math.ceil(left)} min</span></div>
           ${p ? `<div class="muted" style="font-size:12px">“${esc(this.pitch(p, a))}”</div>` : ''}
           <div class="row" style="gap:8px;justify-content:flex-end">
-            ${a.gx != null ? `<button class="btn btn-sm btn-grey" data-act="permitShow" data-id="${a.id}">📍 Site</button>` : ''}
+            ${a.gx != null ? `<button class="btn btn-sm btn-grey" data-act="${dev ? 'permitArea' : 'permitShow'}" data-id="${a.id}">📍 Site</button>` : ''}
             <button class="btn btn-sm btn-red" data-act="permitNo" data-id="${a.id}">Reject</button>
             <button class="btn btn-sm btn-green" data-act="permitYes" data-id="${a.id}">Approve</button></div></div>`;
       }
@@ -41,7 +46,7 @@ Object.assign(UI, {
     const t = p.tr || [50, 50, 50, 50, 50];
     const lines = [
       `I've saved for years. ${a.name} will give ${a.jobs} neighbours a job!`,
-      `Our town needs a ${BUILDINGS[a.type].name.toLowerCase()}. I know this trade well.`,
+      a.kind === 'expand' ? `I will turn that forest into a neighbourhood with streets and plots for families.` : a.kind === 'road' ? `A new street will open land for ${Math.floor(a.tiles.length / 2)} new homes.` : `Our town needs a ${BUILDINGS[a.type].name.toLowerCase()}. I know this trade well.`,
       `Please, Mayor — this is my dream. I'll pay my taxes on time.`,
       `With your permission I'll invest ${fmt(a.inv)} coins in our town.`,
     ];
@@ -137,6 +142,17 @@ Object.assign(UI.acts, {
     Render.ghost = { type: a.type, gx: a.gx, gy: a.gy, moving: null, preview: true };
     UI.mode = 'place';
     UI.setModebar(`<div class="lbl">${em('📝')}<span>Proposed site: ${esc(a.name)}</span></div><button class="rnd no" data-act="placeNo">✕</button><button class="rnd ok" data-act="permitBack" data-id="${a.id}">✓</button>`);
+  },
+  permitArea(d) {
+    const a = (Game.s.life.permits || []).find(x => x.id === +d.id);
+    if (!a) return;
+    UI.closeSheet();
+    const tiles = a.kind === 'road' ? a.tiles : [];
+    if (a.kind === 'expand') for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) tiles.push([a.cx * CHUNK + x, a.cy * CHUNK + y]);
+    const c = tiles[Math.floor(tiles.length / 2)];
+    Render.centerOn(c[0] + 0.5, c[1] + 0.5);
+    Render.hl = { tiles, until: Date.now() + 6000 };
+    UI.toast(a.kind === 'road' ? 'The new street would go here' : 'This forest would become new land', '📍');
   },
   permitBack() { Render.ghost = null; UI.mode = null; UI.setModebar(null); UI.openPermits(); },
   ent(d) { const b = Game.s.buildings.find(x => x.id === +d.id); if (b) { Audio2.play('open'); UI.closePopover(); UI.openEnterprise(b); } },
