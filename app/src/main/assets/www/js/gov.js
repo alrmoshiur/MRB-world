@@ -77,7 +77,7 @@ const Gov = {
   sum(o) { let s = 0; for (const k in o || {}) s += o[k]; return s; },
   newYear() {
     const g = this.g;
-    g.hist.push({ y: Life.year() - 1, in: Math.round(this.sum(g.y.in)), out: Math.round(this.sum(g.y.out)), tax: Math.round(TAX_KINDS.reduce((a, k) => a + (g.y.in[k] || 0), 0)), bal: Math.round(Game.s.coins) });
+    g.hist.push({ y: Life.year(), in: Math.round(this.sum(g.y.in)), out: Math.round(this.sum(g.y.out)), tax: Math.round(TAX_KINDS.reduce((a, k) => a + (g.y.in[k] || 0), 0)), bal: Math.round(Game.s.coins) });
     if (g.hist.length > 80) g.hist.shift();
     g.last = g.y; g.y = { in: {}, out: {} };
   },
@@ -274,7 +274,7 @@ Object.assign(Life, {
         if (gross > 0) {
           const b = p.job === 'farm' || p.job === 'self' ? null : this.bmap.get(p.job);
           const priv = !!(b && b.priv) || p.job === 'self';
-          const paid = priv ? gross : Gov.spend('salaries', gross);
+          const paid = priv ? gross : Gov.spend('salaries', gross, true, Gov.dept(b ? b.type : 'field'));
           if (!priv && paid < gross * 0.98) {
             Gov.g.unpaidNow = (Gov.g.unpaidNow || 0) + 1;
             // people do not keep working for nothing: after two unpaid months they quit
@@ -338,9 +338,10 @@ Object.assign(Life, {
     return slots;
   };
   const baseYear = Life.newYear;
-  Life.newYear = function () { baseYear.call(this); Gov.newYear(); };
+  Life.newYear = function () { baseYear.call(this); };
   const baseStep = Life.step;
-  Life.step = function () { baseStep.call(this); Gov.monthly(); if (window.Land) Land.monthly(); };
+  // the government's year closes before January's business starts, so every month is booked in its own year
+  Life.step = function () { if ((this.L.month + 1) % 12 === 0) Gov.newYear(); baseStep.call(this); if (window.Land) Land.monthly(); Gov.monthly(); };
   // no more XP: the town levels up with its population
   Game.addXP = function () { Events.emit('hud'); };
   Game.treasuryTick = function (t) { this.s.th.last = t; };

@@ -187,7 +187,7 @@ Object.assign(UI, {
     let h = `<div class="grid sm">
       <div class="card"><div class="nm">${tk(Life.landPrice())}</div><div class="ds">Land price per tile</div></div>
       <div class="card"><div class="nm">${priv}</div><div class="ds">Private tiles</div></div>
-      <div class="card"><div class="nm">${state}</div><div class="ds">State land (incl. roads)</div></div>
+      <div class="card"><div class="nm">${Gov.govTiles ? Gov.govTiles() : 0}</div><div class="ds">Government land</div></div><div class="card"><div class="nm">${state}</div><div class="ds">Public land (incl. roads)</div></div>
       <div class="card"><div class="nm">${sale}</div><div class="ds">Tiles for sale</div></div>
       <div class="card"><div class="nm">${tk(L.stats.landSold || 0)}</div><div class="ds">State land sold</div></div>
       <div class="card"><div class="nm">${Game.s.chunks.filter(Boolean).length * CHUNK * CHUNK}</div><div class="ds">Land of the town</div></div></div>`;
@@ -345,7 +345,7 @@ Object.assign(UI.acts, {
     if (!baseCan.call(this, type, gx, gy, ignore)) return false;
     if (Game._govFind || (UI.mode === 'place' && Render.ghost && !Render.ghost.preview && Render.ghost.type === type)) {
       const d = BUILDINGS[type];
-      for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (Land.owner(gx + x, gy + y)) return false;
+      for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (Land.owner(gx + x, gy + y) > 0) return false;   // only government or public land
     }
     return true;
   };
@@ -357,7 +357,13 @@ Object.assign(UI.acts, {
   Game.placeNew = function (type, gx, gy) {
     const before = this.s.coins;
     const b = basePlace.call(this, type, gx, gy);
-    if (b) { const spent = before - this.s.coins; if (spent > 0) { const y = Gov.g.y.out; y.construction = (y.construction || 0) + spent; } b.pub = true; }
+    if (b) {
+      const spent = before - this.s.coins, d = BUILDINGS[type];
+      if (spent > 0) Gov.record('out', 'construction', spent, d.cat === 'road' ? 'Roads' : d.cat === 'decor' ? 'Parks & decoration' : d.cat === 'house' ? 'State housing' : Gov.dept(type) === 'State enterprises' ? 'State enterprises' : 'Public buildings');
+      b.pub = true;
+      if (d.cat !== 'road') Gov.claim(gx, gy, d.w, d.h);
+      if (d.cat !== 'road' && d.cat !== 'decor') Gov.log('🏗️', `Built a state ${d.name.toLowerCase()}`, spent, 'out');
+    }
     return b;
   };
   // money texts in old news & events: coins → taka

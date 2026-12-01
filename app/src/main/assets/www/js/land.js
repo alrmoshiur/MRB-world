@@ -200,7 +200,7 @@ Object.assign(Life, {
     const d = BUILDINGS[type];
     this.pay(h, cost);
     const vat = cost * Gov.rate('vat') / (1 + Gov.rate('vat'));
-    Gov.collect('vat', vat);
+    Gov.collect('vat', vat, 'New homes');
     const b = Game.makeBuilding(type, gx, gy);
     b.owner = h.id; b.value = Math.round(cost + this.landPrice() * d.w * d.h);
     if (rental) b.rental = true;

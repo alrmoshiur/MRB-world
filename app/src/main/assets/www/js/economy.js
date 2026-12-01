@@ -83,6 +83,7 @@ const CHAIN = ['crops', 'apiary', 'mine', 'soapworks', 'grocery', 'toystore', 'h
   'cafe', 'fastfood', 'grill', 'restaurant'];
 const STAGE = { crops: 'Farming', coop: 'Livestock', cowshed: 'Livestock', sheepfold: 'Livestock', pigsty: 'Livestock', apiary: 'Livestock', feedmill: 'Processing', bakery: 'Processing', dairy: 'Processing', sweets: 'Processing', juicebar: 'Processing', textile: 'Textiles', boutique: 'Textiles', tailor: 'Textiles', toyfactory: 'Manufacturing', soapworks: 'Manufacturing', mine: 'Mining', grocery: 'Trade', toystore: 'Trade', street: 'Trade', cafe: 'Food service', fastfood: 'Food service', grill: 'Food service', restaurant: 'Food service', hotel: 'Leisure', spa: 'Leisure', cinema: 'Leisure', library: 'Leisure', hospital: 'Health & education', school: 'Health & education' };
 const LUX = [0.2, 0.6, 1, 1.6, 2.5];
+const VAT_CAT = ['Food', 'Food', 'Clothes, soap, health & transport', 'Comforts & leisure'];
 // intermediate goods are needed when what is made from them is short
 const DOWNSTREAM = { cloth: ['clothes', 'toys'], feed: ['milk', 'eggs', 'meat', 'wool'], sugar: ['sweets'], cotton: ['cloth', 'clothes'], wool: ['cloth', 'clothes'], fruit: ['juice'], milk: ['dairy', 'sweets'] };
 const PRODUCTIVITY = 2.0;   // value a worker creates per month, in multiples of the wage
@@ -277,7 +278,7 @@ const Market = {
     }
     const schoolKids = L.living.filter(p => L.ageM(p) >= 72 && L.ageM(p) < 216).length;
     const freeSchoolShare = schoolKids ? Math.min(1, freeSchool / schoolKids) : 1;
-    let fedSum = 0, fedN = 0;
+    let fedSum = 0, fedN = 0, curTier = 0;
     for (const p of people) {
       const a = L.ageM(p);
       if (covered.has(p.id)) continue;   // a parent buys for them
@@ -285,13 +286,14 @@ const Market = {
       const senior = a >= LIFE.RETIRE * 12;
       const cls = p.cls ?? 1;
       const thrift = p.tr ? p.tr[1] / 100 : 0.5;
-      const payer = { can: () => Math.max(0, p.bal) / (1 + vat), pay: x => { p.bal -= x * (1 + vat); Gov.collect('vat', x * vat); } };
+      const payer = { can: () => Math.max(0, p.bal) / (1 + vat), pay: x => { p.bal -= x * (1 + vat); Gov.collect('vat', x * vat, VAT_CAT[curTier]); } };
       const spent = [0, 0, 0, 0];
       let want = 0, gotFood = 0;
       // the basic need cost decides how much the family keeps as savings before comforts
       let basicCost = 0;
       for (const [g, ad, ch, tier] of BASKET) if (tier < 3) basicCost += (ad + ch * kids.length) * m.p[g];
       for (const [g, ad, ch, tier] of BASKET) {
+        curTier = tier;
         let q = (a >= 216 ? ad * (senior && g === 'health' ? 3 : 1) : ch) + ch * kids.length;
         if (g === 'schooling') q = ch * kids.filter(k => L.ageM(k) >= 72).length * (1 - freeSchoolShare);
         if (g === 'health' && freeHealth > 0) { const f = Math.min(q, freeHealth); freeHealth -= f; q -= f; }
@@ -452,17 +454,19 @@ Object.assign(Life, {
   loanRoom(p) {
     if (!Gov.g.r.bank || p.defaulted || (p.loan || 0) > 1 || this.ageM(p) < 21 * 12 || this.age(p) > 60) return 0;
     const income = p.job ? this.wageFor(p) / 12 : 0;
-    return Math.min(4000, 200 + Math.max(0, p.bal) * 1.5 + income * 24);
+    // the bank lends the treasury's money and keeps half of it in reserve
+    return Math.max(0, Math.min(4000, 200 + Math.max(0, p.bal) * 1.5 + income * 24, Game.s.coins * 0.5));
   },
   borrow(p, amount, what) {
     amount = Math.ceil(amount);
     if (!(amount > 0)) return 0;
     amount = Math.min(amount, this.loanRoom(p));
     if (amount <= 0) return 0;
+    if (Gov.spend('loans', amount, false, 'Business loans') < amount) return 0;
     p.bal += amount;
     p.loan = (p.loan || 0) + amount;
     p.loanPay = Math.max(p.loanPay || 0, Math.ceil(amount / 48 + amount * 0.008));   // about 4 years
-    const g = Gov.g; g.y.out.loans = (g.y.out.loans || 0) + amount;
+    const g = Gov.g;
     g.loansOut = (g.loansOut || 0) + amount;
     this.addEv(p, `Took a loan of ${tk(amount)} from the state bank for ${what}`);
     this.addLedger('loan', 'bank', p.id, amount, `Loan: ${what}`);
@@ -481,7 +485,7 @@ Object.assign(Life, {
       const toInt = Math.min(paid, interest);
       Gov.collect('loanInt', toInt);
       g.loansOut = Math.max(0, (g.loansOut || 0) - (paid - toInt));
-      g.y.in.repaid = (g.y.in.repaid || 0) + paid - toInt;
+      Gov.collect('repaid', paid - toInt);
       if (paid < pay * 0.5) { p.missed = (p.missed || 0) + 1; if (p.missed >= 12) { this.addEv(p, `Could not repay the loan: ${tk(p.loan)} was written off`); g.loansOut = Math.max(0, g.loansOut - p.loan); p.loan = 0; p.defaulted = true; } }
       else p.missed = 0;
       if (p.loan < 0.5) { if (p.loanPay) this.addEv(p, 'Paid back the bank loan in full 🎉'); p.loan = 0; p.loanPay = 0; }
@@ -541,7 +545,7 @@ Object.assign(Life, {
         if (pick && (!p.car || m - p.car.y > 120)) {
           const v = VEHICLES[pick];
           p.bal -= v.price * (1 + vat + Gov.rate('duty'));
-          Gov.collect('vat', v.price * vat); Gov.collect('duty', v.price * Gov.rate('duty'));
+          Gov.collect('vat', v.price * vat, 'Cars'); Gov.collect('duty', v.price * Gov.rate('duty'), 'Cars');
           const first = !p.car;
           p.car = { m: pick, y: m, c: R.pick(CAR_COLORS) };
           this.addEv(p, `Bought a ${v.name} for ${tk(v.price)} 🚗`);

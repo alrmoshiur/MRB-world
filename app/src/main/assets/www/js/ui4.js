@@ -41,7 +41,7 @@ Object.assign(UI, {
           <span class="pn"><b>${esc(b.ent.name)}</b><small>${b.cons !== undefined ? '🚧 Under construction' : `${(Life.workers.get(b.id) || []).length} people · profit ${tkS(b.ent.prof || 0)}/yr`}</small></span><span class="pb">${tkS(b.ent.value || 0)}</span></button>`).join('');
       }
       const past = all.filter(a => a.st !== 'pending').slice(0, 20);
-      if (past.length) h += `<div class="section-title">🗂️ Decisions</div>` + past.map(a => `<div class="news"><span class="ni">${{ approved: '✅', rejected: '❌', expired: '⌛' }[a.st]}</span><div><small>${Life.dateStr(a.decided || a.m)}</small><div>${esc(a.name)} — ${a.st}</div></div></div>`).join('');
+      if (past.length) h += `<div class="section-title">🗂️ Decisions</div>` + past.map(a => `<div class="news"><span class="ni">${{ approved: '✅', rejected: '❌', expired: '⌛', state: '🏛️' }[a.st] || '•'}</span><div><small>${Life.dateStr(a.decided || a.m)}</small><div>${esc(a.name)} — ${a.st === 'state' ? 'built by the state' : a.st}</div></div></div>`).join('');
       return h;
     }, { sig: () => `${Life.pendingPermits().length}|${Life.month()}` });
   },

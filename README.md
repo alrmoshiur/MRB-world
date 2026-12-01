@@ -2,7 +2,27 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v8.0.0.apk`](dist/MRB-World-v8.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v8.1.0.apk`](dist/MRB-World-v8.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 8.1: the government's books, land and enterprises
+
+- **A full budget statement:** Government › Treasury shows every kind of income and spending for last month, this year and last year. The groups are taxes, other income, running the state, welfare and investment, with totals and the surplus or deficit. It also includes:
+  - VAT broken down by what was bought: food; clothes, soap, health and transport; comforts; cars; new homes.
+  - Salaries by department and the sales of each state enterprise.
+  - A month-by-month chart and a log of the government's own transactions.
+- **The books are exact:**
+  - Every taka that enters or leaves the treasury is booked. Tested over 480 months, the change in the treasury always equals booked income minus booked spending.
+  - The 12 months always add up to the year.
+  - State bank loans are now really paid out of the treasury, and repayments come back to it.
+- **VAT:** charged on everything households buy, on cars and on new homes. Businesses buying raw materials pay none.
+- **Permits: citizen or state:**
+  - Citizens' projects are built with their own money when you approve them.
+  - With 🏛️ **State builds**, the treasury pays instead, and the state owns the building and keeps all its income. This also works for new streets and new land.
+- **The state can build any business** (farm, factory, shop…) or public building with its own money. It pays the same building costs as citizens, and all sales go to the treasury. Government › Public works lists every state building with last month's sales and salaries.
+- **Government land:** government land is shown in blue with a 🏛️ sign. Citizens can never buy it or build on it, and every state building stands on it. With the 🗺️ land tool or by tapping a tile, the state can:
+  - Reserve public land.
+  - Buy a citizen's land at its asking price, or by compulsory purchase at 1.5× its value with compensation.
+  - Release land back to the public.
 
 ## What's new in 8.0: a real economic cycle
 
