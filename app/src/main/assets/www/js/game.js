@@ -520,7 +520,11 @@ const Game = {
   },
   expandCost() {
     const n = this.s.expansions;
-    return { coins: Math.round(300 * Math.pow(1.5, n) / 10) * 10, level: 2 + Math.floor(n * 0.75) };
+    // forest land costs about a third of town land per tile (it has no roads and must be cleared);
+    // it gets a little dearer the further the town has spread
+    const lp = (typeof Life !== 'undefined' && Life.ready && Life.landPrice) ? Life.landPrice() : 110;
+    const coins = Math.max(300, Math.round(CHUNK * CHUNK * lp * 0.35 * (1 + n * 0.03) / 10) * 10);
+    return { coins, level: Math.min(MAX_LEVEL, 2 + Math.floor(n * 0.4)) };
   },
   expand(cx, cy) {
     if (!this.chunkBuyable(cx, cy)) return false;

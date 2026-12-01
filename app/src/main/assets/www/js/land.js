@@ -411,7 +411,9 @@ Object.assign(Life, {
     if (this.devApplications) this.devApplications();
     // permits that wait for the government's own decision don't stop new applications
     const pending = L.permits.filter(a => a.st === 'pending' && !this.heldPermit(a)).length;
-    if (pending >= 6 + Math.floor(this.livingCount / 40) || this.livingCount < 6) return;
+    if (pending >= 8 + Math.floor(this.livingCount / 25) || this.livingCount < 6) return;
+    // bigger towns: several people may apply in the same month
+    let slots = 1 + Math.floor(this.livingCount / 120);
     const sm = this._sumCache && Date.now() - this._sumT < 2000 ? this._sumCache : (this._sumCache = this.summary(), this._sumT = Date.now(), this._sumCache);
     const jobless = sm.adults ? sm.unemployed / sm.adults : 0;
     const types = ENT_TYPES.filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
@@ -422,13 +424,15 @@ Object.assign(Life, {
     const bestOpp = Math.max(0, ...Object.values(opp));
     for (const p of this.living) {
       const a = this.ageM(p);
-      if (a < 22 * 12 || a > 60 * 12) continue;
+      if (a < 20 * 12 || a > 65 * 12) continue;
       this.ensureTraits(p);
-      if (p.tr[0] < 45 || p.tr[4] < 30 || p.plan) continue;
-      if (this.businessesOf(p).length >= 2 || L.permits.some(x => x.by === p.id && x.st === 'pending')) continue;
+      if (p.tr[0] < 38 || p.tr[4] < 25 || p.plan) continue;
+      if (this.businessesOf(p).length >= ((p.cls ?? 1) >= 3 ? 3 : 2) || L.permits.some(x => x.by === p.id && x.st === 'pending')) continue;
       if (p.rej && m - p.rej < 36) continue;
       // the market decides: shortages and good margins make people want to start something
-      if (R.rnd() > (0.018 + (p.tr[0] - 45) / 2000) * (1 + jobless * 4) * (1 + Math.max(0, bestOpp) * 2) * (1 + this.livingCount / 400)) continue;
+      // more likely: the ambitious, the educated, the self-employed who want to grow, those with savings or their own land
+      const drive = (1 + (p.edu || 0) * 0.25) * (p.job === 'self' ? 1.8 : !p.job ? 1.4 : 1) * (Land.holding(p).vacant >= 4 ? 1.6 : 1) * (1 + Math.min(1.5, Math.max(0, p.bal) / 3000));
+      if (R.rnd() > (0.03 + (p.tr[0] - 38) / 1200) * (1 + jobless * 4) * (1 + Math.max(0, bestOpp) * 2) * (1 + this.livingCount / 400) * drive) continue;
       const funds = p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5 + (this.loanRoom ? this.loanRoom(p) : 0);
       const ownLand = Land.holding(p).vacant;
       const civic = ['school', 'hospital', 'library', 'cinema', 'mine'];
@@ -462,7 +466,7 @@ Object.assign(Life, {
       this.addEv(p, `Applied to the government for a permit to build ${name} on their land`);
       this.addNews('permit', `${this.name(p)} asks permission to build ${name} on their own land. 📝`, [p.id]);
       Events.emit('permitNew', app);
-      break;
+      if (--slots <= 0) break;
     }
   },
   approve(app) {

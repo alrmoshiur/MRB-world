@@ -2,7 +2,24 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.5.0.apk`](dist/MRB-World-v9.5.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.6.0.apk`](dist/MRB-World-v9.6.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.6: the rich invest in land, and more people start businesses
+- **Land as an investment:** land gets dearer as the town grows, and well-off citizens buy plots to hold. They buy more eagerly when prices have been rising and less when the land tax is high. The very rich also buy big 3×3 plots, good for a factory or a block of flats.
+- **Where investors find land:**
+  - plots on the market;
+  - cheap public land with no road yet, betting the town will grow there;
+  - an offer 40–60% above market to a family not using its land (poorer owners accept more often);
+  - a request to buy a government plot;
+  - buying the forest next to town to develop an estate, keeping a third of the plots for themselves.
+- **Investors take profits:** when land is worth 25% more than they paid, they put some of it up for sale. They pay land tax while they hold it, and build rental homes or businesses on it.
+- **Forest prices follow land prices:** forest land now costs about a third of town land per tile, getting slightly dearer as the town spreads. Before, each forest cost 1.5× the previous one, so expansion stopped after about 15 forests.
+- **More business interest:**
+  - more citizens qualify (ages 20–65, less ambition needed);
+  - educated people, the self-employed, the jobless, savers and land owners are more likely to start a business;
+  - the well-off may own up to 3 businesses;
+  - several citizens can apply in the same month in a bigger town, and more applications may wait at once.
+  - In a 100-year test where every citizen-paid permit was approved promptly, the town had 153 private businesses.
 
 ## What's new in 9.5: better homes, modern factories, new businesses, and buying and selling
 - **5 better homes:** *Brick Row House* (level 3), *Two-storey Family Home* with balcony and car porch (7), *Smart Eco Home* with solar roof and green wall (12), *Luxury Villa* with a pool and palm trees (15), and the 14-floor *Condominium Tower* that landlords build to rent out (18). Well-off families now choose a nicer home than the cheapest that fits.
