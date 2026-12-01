@@ -2,7 +2,13 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.1.2.apk`](dist/MRB-World-v9.1.2.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.2.0.apk`](dist/MRB-World-v9.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.2: selling government land, and decisions that wait for you
+- **Citizens ask to buy government land:** citizens can't buy or build on government land (blue). When a family needs a home or someone wants to open a business and no free land is left, they can ask the government to sell them one plot of 2×2 tiles. These requests are **never approved automatically**.
+- **You set the price, plot by plot:** each request shows the market price, and you can sell at **Market**, **×1.5**, **×2** or **×3**. If the price is too high, the citizen says so and names the most they can pay, and you can accept their offer. The sale goes to the treasury as *State land sold*, the buyer also pays stamp duty, and the profit over the market price shows in Decisions.
+- **Treasury money waits for your decision:** permits that need treasury money are no longer approved automatically after 30 minutes. This covers public buildings paid by the treasury and businesses whose owner needs a state bank loan. These permits show **⏸️ Waits for your decision**. Other permits are still approved automatically, and a waiting permit doesn't stop other citizens from applying.
+- **Turn buildings to four views:** 🔄 *Turn* now cycles through **front → side → back → back side**. The art is redrawn for each view with the sunlight kept on the same side. From behind you see the back wall, without the front door, shop sign or awning.
 
 ## What's new in 9.1: one-tap database profiles
 

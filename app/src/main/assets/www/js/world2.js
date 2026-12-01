@@ -175,20 +175,56 @@ function waterObj(x, y) { const i = y * MAP + x; let o = WATER_OBJ.get(i); if (!
     if (!r) Game.spawnObstacles(cx * CHUNK, cy * CHUNK, cx * CHUNK + CHUNK - 1, cy * CHUNK + CHUNK - 1, 8 + Math.floor(Math.random() * 5));
     return r;
   };
-  /* ---------- buildings can be turned around ---------- */
+  /* ---------- buildings can be turned: four views ----------
+     0 front · 1 turned a quarter (the other side faces you) · 2 from behind ·
+     3 from behind, other side. The art is drawn again for each view with the
+     ground axes swapped and the sun kept on the same side; from behind you see
+     the back walls: no front door, no shop sign, no awning. */
   const baseForB = Sprites.forB;
+  Sprites.view = 0;
   Sprites.forB = function (b) {
-    const spr = baseForB.call(this, b);
-    if (!b.rot) return spr;
+    const v = (b.rot | 0) % 4;
     const d = BUILDINGS[b.type];
-    if (d.w !== d.h) return spr;
-    if (!spr.mirror) {
-      const c = document.createElement('canvas'); c.width = spr.canvas.width; c.height = spr.canvas.height;
-      const x = c.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(spr.canvas, 0, 0);
-      spr.mirror = { canvas: c, ox: spr.w - spr.ox, oy: spr.oy, w: spr.w, h: spr.h };
-    }
-    return spr.mirror;
+    if (!v || !d || d.w !== d.h) return baseForB.call(this, b);
+    const lv = b.type === 'townhall' ? ((Game.s && Game.s.th) ? Game.s.th.lv : 1) : 0;
+    const fn = this.art[b.type] || this.art._generic;
+    return this.make('b:' + b.type + (lv ? ':' + lv : '') + ':v' + v, d.w, d.h, 240, ctx => {
+      this.view = v;
+      try { fn.call(this, ctx, d.w, d.h, b.type, lv || undefined); } finally { this.view = 0; }
+    });
   };
+  const baseP = Sprites.P;
+  Sprites.P = function (x, y, z = 0) { return this.view & 1 ? baseP.call(this, y, x, z) : baseP.call(this, x, y, z); };
+  // keep the light on the left: with the axes swapped the two wall faces trade shades
+  const baseBox = Sprites.box;
+  Sprites.box = function (ctx, x0, y0, x1, y1, z0, z1, col, opts = {}) {
+    if (!(this.view & 1) || opts.left || opts.right) return baseBox.call(this, ctx, x0, y0, x1, y1, z0, z1, col, opts);
+    const P = this.P.bind(this);
+    const vg = (xa, ya, top, bottom) => { const a = P(xa, ya, z1), b = P(xa, ya, z0); const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, top); g.addColorStop(1, bottom); return g; };
+    return baseBox.call(this, ctx, x0, y0, x1, y1, z0, z1, col, Object.assign({}, opts, {
+      left: vg((x0 + x1) / 2, y1, this.shade(col, -0.06), this.shade(col, -0.28)),
+      right: vg(x1, (y0 + y1) / 2, this.shade(col, 0.18), this.shade(col, -0.05)),
+    }));
+  };
+  const swapShade = (fnName, pairs) => {
+    const base = Sprites[fnName];
+    Sprites[fnName] = function (...args) {
+      if (!(this.view & 1)) return base.apply(this, args);
+      const sh = this.shade;
+      this.shade = (c, v) => sh.call(this, c, pairs.has(v) ? pairs.get(v) : v);
+      try { return base.apply(this, args); } finally { this.shade = sh; }
+    };
+  };
+  swapShade('gable', new Map([[-0.22, 0.12], [0.12, -0.22]]));
+  swapShade('hip', new Map([[-0.1, 0.12], [0.12, -0.1]]));
+  swapShade('pyramid', new Map([[0.1, -0.15], [-0.15, 0.1]]));
+  // from behind: the entrance, signs and awnings are on the other side
+  const baseDoor = Sprites.doorY;
+  Sprites.doorY = function (ctx, y, xc, w, h, col) {
+    if (this.view < 2) return baseDoor.call(this, ctx, y, xc, w, h, col);
+    this.windowY(ctx, y, xc, Math.max(10, (h || 18) * 0.7), 0.3, 10);
+  };
+  for (const k of ['sign', 'awningY']) { const base = Sprites[k]; Sprites[k] = function (...a) { if (this.view < 2) return base.apply(this, a); }; }
 })();
 
 /* ---------- clearing land & turning buildings: UI ---------- */
@@ -197,7 +233,8 @@ Object.assign(UI, {
   rotateButton(b) {
     const d = BUILDINGS[b.type];
     if (!d || d.w !== d.h || d.cat === 'road' || b.type === 'field') return '';
-    return `<button class="btn btn-sm btn-grey" data-act="rotateB" data-id="${b.id}">🔄 Turn around</button>`;
+    const v = (b.rot | 0) % 4;
+    return `<button class="btn btn-sm btn-grey" data-act="rotateB" data-id="${b.id}">🔄 Turn ${['front', 'side', 'back', 'back side'][v]} → ${['side', 'back', 'back side', 'front'][v]}</button>`;
   },
 });
 Object.assign(UI.acts, {
@@ -214,7 +251,7 @@ Object.assign(UI.acts, {
   rotateB(d) {
     const b = UI.byId(d.id);
     if (!b) return;
-    b.rot = b.rot ? 0 : 1;
+    b.rot = ((b.rot | 0) + 1) % 4;
     Audio2.play('click');
     Render.burst(b.gx + BUILDINGS[b.type].w / 2, b.gy + BUILDINGS[b.type].h / 2, 'spark', 6);
     if (UI.panel) UI.renderPanel(false);

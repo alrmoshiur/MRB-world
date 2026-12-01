@@ -169,10 +169,10 @@ Object.assign(UI.acts, {
     const render = this.panel.render;
     this.panel.render = t => {
       let h = render(t);
-      h = h.replace('If you don\'t decide within <b>30 minutes</b>, a permit is approved automatically.', 'If you don\'t decide within <b>30 minutes</b>, a permit is approved automatically. You can also choose <b>🏛️ State builds</b>: the treasury pays, and the state owns it and keeps its income.');
+      h = h.replace('those wait for your decision.</div>', 'those wait for your decision. You can also choose <b>🏛️ State builds</b>: the treasury pays, and the state owns it and keeps its income.</div>');
       return h.replace(/<button class="btn btn-sm btn-red" data-act="permitNo" data-id="(\d+)">Reject<\/button>/g, (m, id) => {
         const a = (Game.s.life.permits || []).find(x => x.id === +id);
-        if (!a || a.kind === 'public') return m;
+        if (!a || a.kind === 'public' || a.kind === 'landbuy') return m;
         return `<button class="btn btn-sm btn-purple" data-act="permitState" data-id="${id}">🏛️ State builds ${tkS(Gov.stateBuildCost(a))}</button>` + m;
       });
     };

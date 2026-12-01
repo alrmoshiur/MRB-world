@@ -368,6 +368,24 @@ Object.assign(Life, {
   },
 
   /* ================= businesses: buy land first, then ask the government ================= */
+  /** permits that need treasury money (public works, a state bank loan) or the
+      government's own land are never approved automatically: they wait for a decision */
+  heldPermit(a) {
+    const k = a.kind || 'biz';
+    if (k === 'public' || k === 'landbuy') return true;
+    if (k !== 'biz') return false;
+    const p = this.get(a.by);
+    if (!this.alive(p)) return false;
+    return this.loanNeed(a) > 0;
+  },
+  /** what a business applicant would have to borrow from the state bank today */
+  loanNeed(a) {
+    const p = this.get(a.by);
+    if (!this.alive(p) || !BUILDINGS[a.type]) return 0;
+    const sp = this.get(p.spouse);
+    const funds = p.bal + (this.alive(sp) ? sp.bal * 0.5 : 0);
+    return Math.max(0, Math.ceil(a.inv + this.permitFee(a.type) - funds));
+  },
   bizCost(type) { return Math.round(BUILDINGS[type].cost * 2.5 + 300); },   // building + equipment + first stock
   investment(type) { return this.bizCost(type) + this.landPrice() * BUILDINGS[type].w * BUILDINGS[type].h; },
   applications() {
@@ -375,7 +393,7 @@ Object.assign(Life, {
     L.permits = L.permits || [];
     const m = this.month();
     for (const a of L.permits) {
-      if (a.st === 'pending' && m - a.m >= AUTO_APPROVE_MONTHS) {
+      if (a.st === 'pending' && m - a.m >= AUTO_APPROVE_MONTHS && !this.heldPermit(a)) {
         const err = this.approve(a);
         a.auto = true;
         if (err && /land|treasury/i.test(err) && a.st === 'pending' && (a.retries || 0) < 6) {
@@ -387,7 +405,8 @@ Object.assign(Life, {
       }
     }
     if (this.devApplications) this.devApplications();
-    const pending = L.permits.filter(a => a.st === 'pending').length;
+    // permits that wait for the government's own decision don't stop new applications
+    const pending = L.permits.filter(a => a.st === 'pending' && !this.heldPermit(a)).length;
     if (pending >= 6 + Math.floor(this.livingCount / 40) || this.livingCount < 6) return;
     const sm = this._sumCache && Date.now() - this._sumT < 2000 ? this._sumCache : (this._sumCache = this.summary(), this._sumT = Date.now(), this._sumCache);
     const jobless = sm.adults ? sm.unemployed / sm.adults : 0;
@@ -411,7 +430,7 @@ Object.assign(Life, {
       const civic = ['school', 'hospital', 'library', 'cinema', 'mine'];
       const options = types.filter(t => this.bizCost(t) + (ownLand >= BUILDINGS[t].w * BUILDINGS[t].h ? 0 : this.landPrice() * BUILDINGS[t].w * BUILDINGS[t].h * 1.3) <= funds
         && (!civic.includes(t) || (counts[t] || 0) < 1 + Math.floor(this.livingCount / 150))
-        && !L.permits.some(x => x.st === 'pending' && x.type === t) && opp[t] > -0.1);
+        && !L.permits.some(x => x.st === 'pending' && x.type === t && !this.heldPermit(x)) && opp[t] > -0.1);
       if (!options.length) continue;
       const own = this.jobType(p);
       // what pays best and what the town lacks most; people prefer their own trade if it pays
