@@ -7,7 +7,7 @@
      any phone. The admin sees every profile on the website. */
 'use strict';
 
-const DEFAULT_SERVER = 'https://capacanbd.com/mrbworld/api.php';
+const DEFAULT_SERVER = 'https://capscanbd.com/mrbworld/api.php';
 
 Object.assign(Cloud, {
   st: { server: 'off', firebase: 'off' }, err: { server: '', firebase: '' }, pos: { server: {}, firebase: {} }, busy2: { server: false, firebase: false },
@@ -28,6 +28,7 @@ Object.assign(Cloud, {
     const keepPos = { lastFull: this.lastFull, lastState: this.lastState, sentNews: this.sentNews, sentLedger: this.sentLedger };
     Object.assign(this, { lastFull: 0, lastState: 0, sentNews: 0, sentLedger: 0 }, this.pos[prov]);
     c.provider = prov;
+    c.lastSync = x.lastSync || 0; c.lastCount = x.lastCount || 0;
     if (prov === 'server') { c.server = x.url; c.townId = x.id; c.token = x.key; }
     else { c.url = x.url; c.apiKey = x.apiKey; c.townId = x.id; c.idToken = x.idToken; c.refreshToken = x.refreshToken; c.tokenExp = x.tokenExp; }
     try { return await fn(); } finally {
@@ -76,7 +77,7 @@ Object.assign(Cloud, {
       reg = await this.sreq('register', {}, Object.assign({ name: Game.s.town || 'My Town' }, password ? { password } : {}));
       c.townId = reg.town_id; c.token = reg.token;
     });
-    c.srv.id = reg.town_id; c.srv.key = reg.token; c.srv.on = true; c.srv.created = Date.now();
+    c.srv.id = reg.town_id; c.srv.key = reg.token; c.srv.on = true; c.srv.created = Date.now(); c.srv.lastSync = 0; c.srv.lastCount = 0;
     this.pos.server = {};
     Game.save();
     await this.sync(true);
@@ -91,7 +92,7 @@ Object.assign(Cloud, {
       if (/unknown action/i.test(e.message)) {
         // an older server: check by reading the profile instead
         const j = await this.as('server', () => this.sreq('export', { id: c.srv.id }, null, true));
-        return { name: j.name, date: '', population: (j.citizens || []).filter(x => x.alive).length, updated: '—', hasState: !!j.state, old: true };
+        return { name: j.name, date: '', population: (j.citizens || []).filter(x => x.alive).length, updated: '', hasState: !!j.state, old: true };
       }
       throw e;
     } finally { Object.assign(c.srv, keep); }

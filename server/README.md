@@ -9,7 +9,7 @@ This folder is the online database API for MRB World. The game and the web dashb
    `php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"`
 3. Upload this folder to your website, e.g. `public_html/mrbworld/`, using hPanel › **File Manager** (or FTP). Upload `api.php`, `schema.sql`, `index.php`, `.htaccess` and `config.php`.
 4. Open `https://yourdomain.com/mrbworld/api.php?action=ping` in a browser. You should see `{"ok":true,...}`. The tables are created automatically on this first call.
-5. In the game, go to **Settings › ☁️ Online database** and tap **⚡ Auto connect to database**. The app uses `https://capacanbd.com/mrbworld` by default; if your website address is different, type it in the *Server address* field first.
+5. In the game, go to **Settings › ☁️ Online database** and tap **⚡ Auto connect to database**. The app uses `https://capscanbd.com/mrbworld` by default; if your website address is different, type it in the *Server address* field first.
    - The server creates the game's own profile, made of a **Game ID** (e.g. `mrb-k3p9x2ab`) and a **secret key** (e.g. `CWYC-CAWQ-JTN5-GXKC`), and the live sync starts. No admin password is needed.
    - Write down the Game ID and the key. To load the town on another phone (or after reinstalling), enter both under **⬇️ Load an earlier profile**. The key is not case-sensitive and dashes are optional.
    - Firebase can be connected at the same time; both databases are kept up to date.

@@ -2,14 +2,14 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.1.1.apk`](dist/MRB-World-v9.1.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.1.2.apk`](dist/MRB-World-v9.1.2.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
 ## What's new in 9.1: one-tap database profiles
 
 - **MySQL and Firebase together:** both online databases can be connected at the same time, each with its own status and sync.
 - **⚡ Auto connect to database:**
   - One tap in Settings › Online database creates the game's own profile on your website, with a **Game ID** and a **secret key**, and starts the live sync. No admin password is needed.
-  - The app uses `https://capacanbd.com/mrbworld` by default; the address can be changed.
+  - The app uses `https://capscanbd.com/mrbworld` by default; the address can be changed.
   - The key can be shown, hidden or copied, and is never uploaded inside the saved game.
 - **Load an earlier profile:** enter a Game ID and secret key to bring that town back on any phone. 🔎 **Check** shows the town before you load it.
 - **Complete citizen records:** every citizen is now stored completely (including loans, bonds, plans, budget and inheritance), so a loaded town continues exactly.

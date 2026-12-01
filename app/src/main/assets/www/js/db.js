@@ -222,11 +222,14 @@ const Cloud = {
     const qs = new URLSearchParams(Object.assign({ action }, c.townId ? { id: c.townId } : {}, params));
     // "simple" requests (text/plain, no custom headers) never trigger a CORS preflight,
     // which some hosting firewalls block
+    const orig = body, hdr = auth && !!(this.hdrServers && this.hdrServers.has(c.server));
     if (auth && !body) qs.set('key', c.token || '');
     if (auth && body) body = Object.assign({ _key: c.token || '' }, body);
+    const headers = body ? { 'Content-Type': 'text/plain;charset=UTF-8' } : {};
+    if (hdr) headers['X-Town-Token'] = c.token || '';
     let res;
     try {
-      res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'text/plain;charset=UTF-8' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+      res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
     } catch (e) {
       throw new Error(`Cannot reach ${this.host()}. Check that the address is exactly the one you open in your browser (for example https://yourdomain.com/mrbworld) and that the phone has internet.`);
     }
@@ -235,6 +238,11 @@ const Cloud = {
     if (!j) {
       if (res.status === 404) throw new Error(`api.php was not found at ${c.server}. Check the folder name (mrbworld) and that the files were extracted into it.`);
       throw new Error(`The server answered with HTTP ${res.status} but not with MRB World data. Is the address right? (${c.server})`);
+    }
+    if (auth && !hdr && res.status === 403 && /invalid town key/i.test(j.error || '')) {
+      // very old api.php (v3/v4) reads the key only from the X-Town-Token header
+      (this.hdrServers || (this.hdrServers = new Set())).add(c.server);
+      return this.sreq(action, params, orig, auth);
     }
     if (!res.ok || !j.ok) throw new Error(j.error || `Server error ${res.status}`);
     return j;
