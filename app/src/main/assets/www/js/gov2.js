@@ -161,13 +161,10 @@ Object.assign(Gov, {
       if (Game.s.coins < cost) return `The treasury needs ${tk(cost)}.`;
       this.spend('landBuy', price, false, 'New land (forest)');
       Game.s.chunks[app.cy * CHUNKS + app.cx] = true; Game.s.expansions++; Game.dirtyGrid = true;
-      const x0 = app.cx * CHUNK, y0 = app.cy * CHUNK, mid = Math.floor(CHUNK / 2);
-      const horiz = Game.chunkUnlocked(app.cx - 1, app.cy) || Game.chunkUnlocked(app.cx + 1, app.cy);
-      const street = []; for (let i = 0; i < CHUNK; i++) street.push(horiz ? [x0 + i, y0 + mid] : [x0 + mid, y0 + i]);
-      let built = 0;
-      for (const [x, y] of street.concat(Life.linkToRoad(street))) if (Life.freeTile(x, y)) { Game.s.buildings.push(Game.makeBuilding('road', x, y)); built++; Game.dirtyGrid = true; }
-      this.spend('construction', built * ROAD_TILE_COST, true, 'Roads');
-      Market.construction(built * ROAD_TILE_COST);
+      let roadCost = 0;
+      const built = Estates.lay(app.cx, app.cy, c => { roadCost += c; return true; }, null);
+      this.spend('construction', roadCost, true, 'Roads');
+      Market.construction(roadCost);
       Events.emit('expanded', { cx: app.cx, cy: app.cy });
       this.log('🌳', 'Opened new public land with state money (citizens can buy plots there)', cost, 'out');
     } else if (kind === 'public') {
@@ -219,6 +216,7 @@ Object.assign(Gov, {
         const o = Game.at(x, y);
         if (o && !this.isObstacle(o)) { ok = false; break; }
         const i = y * MAP + x, ow = a[i];
+        if (typeof Districts !== 'undefined' && !Districts.allowed(type, i)) { ok = false; break; }
         if (ow === GOV_LAND) { own++; continue; }
         if (ow === 0) continue;
         if (opts.stateOnly || (!sale[i] && !opts.compulsory)) { ok = false; break; }
@@ -230,7 +228,7 @@ Object.assign(Gov, {
       for (let x = gx; x < gx + d.w && !road; x++) if (isR(x, gy - 1) || isR(x, gy + d.h)) road = true;
       for (let y = gy; y < gy + d.h && !road; y++) if (isR(gx - 1, y) || isR(gx + d.w, y)) road = true;
       if (!road) continue;
-      const score = cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 300;
+      const score = cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 300 + (typeof Districts !== 'undefined' ? Districts.score(type, gx, gy, d.w, d.h) : 0);
       if (!best || score < best.score) best = { gx, gy, cost, own: own === d.w * d.h, score };
     }
     return best;

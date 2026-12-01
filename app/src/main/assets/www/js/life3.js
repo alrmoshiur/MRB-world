@@ -139,19 +139,8 @@ Object.assign(Life, {
     s.landOwners = s.landOwners || {};
     s.landOwners[idx] = p.id;
     Game.dirtyGrid = true;
-    // lay a street through the middle of the new land, connected to the nearest road
-    const x0 = app.cx * CHUNK, y0 = app.cy * CHUNK, mid = Math.floor(CHUNK / 2);
-    const horiz = Game.chunkUnlocked(app.cx - 1, app.cy) || Game.chunkUnlocked(app.cx + 1, app.cy);
-    const street = [];
-    for (let i = 0; i < CHUNK; i++) street.push(horiz ? [x0 + i, y0 + mid] : [x0 + mid, y0 + i]);
-    const link = this.linkToRoad(street);
-    let built = 0;
-    for (const [x, y] of street.concat(link)) {
-      if (!this.freeTile(x, y) || p.bal < ROAD_TILE_COST) continue;
-      p.bal -= ROAD_TILE_COST; built++;
-      const r = Game.makeBuilding('road', x, y); r.builtBy = p.id; Game.s.buildings.push(r);
-      Game.dirtyGrid = true;
-    }
+    // streets that line up with the town's roads and join its network (estates.js)
+    const built = Estates.lay(app.cx, app.cy, c => { if (p.bal < c) return false; p.bal -= c; return true; }, p.id);
     app.st = 'approved'; app.decided = this.month();
     this.addEv(p, `Bought new land (${app.name}) for ${tk(price)} and built ${built} road tiles`);
     this.addLedger('land', p.id, 'town', price, `${app.name}: new land`);

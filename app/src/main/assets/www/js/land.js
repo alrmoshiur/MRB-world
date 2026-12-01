@@ -67,6 +67,7 @@ const Land = {
     const fam = p ? this.famIds(p) : null;
     const zones = Game.s.zones || {};
     const useZones = opts.zones && !opts.ownOnly && d.cat === 'house' && Object.keys(zones).length > 0;
+    const D = typeof Districts !== 'undefined' ? Districts : null;
     const th = Game.townHall();
     const [cx, cy] = opts.near || [th ? th.gx + 1 : 24, th ? th.gy + 1 : 24];
     // land bought for a business that waits for its permit is kept free
@@ -86,7 +87,7 @@ const Land = {
         const o = Game.at(x, y);
         if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
         const i = y * MAP + x, ow = a[i];
-        if (useZones && !zones[i]) { ok = false; break; }
+        if ((useZones || D) && D && !D.allowed(type, i)) { ok = false; break; }
         if (ow && fam && fam.has(ow)) { own++; continue; }
         if (opts.ownOnly) { ok = false; break; }
         if (!ow) cost += this.statePrice(x, y);
@@ -100,7 +101,7 @@ const Land = {
       for (let x = gx; x < gx + d.w && !road; x++) if (isR(x, gy - 1) || isR(x, gy + d.h)) road = true;
       for (let y = gy; y < gy + d.h && !road; y++) if (isR(gx - 1, y) || isR(gx + d.w, y)) road = true;
       if (!road) continue;
-      const score = cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 2000;
+      const score = cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 2000 + (D ? D.score(type, gx, gy, d.w, d.h) : 0);
       if (!best || score < best.score) best = { gx, gy, cost, own: own === d.w * d.h, score };
     }
     return best;

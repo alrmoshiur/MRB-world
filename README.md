@@ -2,7 +2,23 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.7.0.apk`](dist/MRB-World-v9.7.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.8.0.apk`](dist/MRB-World-v9.8.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.8: connected streets and the right building in the right place
+- **New land joins the town's streets:** when a forest is bought, by a citizen developer or by the government, its streets are planned to line up with the town:
+  - a street that ends at the edge of the new land carries straight on into it;
+  - a cross street divides the land into blocks for plots;
+  - if the streets still don't reach the town's road network, a connecting road (up to 60 tiles) is laid over free public land, clearing old trees and rocks on the way.
+  - Forests bought by the government now get streets too, paid by the treasury.
+  - In an 80-year test, all roads stayed joined to the town hall's network; before, about a quarter of them ended up cut off.
+- **Citizens think about where to build:** before choosing a plot, citizens (and the state) look at the neighbourhood:
+  - homes go near other homes, schools, shops and parks, away from factories;
+  - factories and mines group together in an industrial area: the first one at the edge of town, the next ones beside it;
+  - farms go to the edge of town, next to other farms;
+  - shops, offices and services go where the customers live;
+  - schools, clinics and places of worship go into residential areas.
+- **Three kinds of zones:** the zone tool now paints 🏘️ homes, 🏭 industry and 🏪 shops & offices (tap the zone-kind button to switch). Where zones are painted, citizens follow them: homes only in home zones, factories only in industry zones, shops in shop or home zones, and farms never in home or shop zones.
+- Tapping empty land shows what kind of area it is (residential, industrial, farming, market, or a painted zone).
 
 ## What's new in 9.7: 10-minute permits, and the rich buy big land
 - **Permits are approved automatically after 10 minutes** (was 30), unless the treasury has to pay or a citizen wants government land; those still wait for your decision.

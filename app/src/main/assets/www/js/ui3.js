@@ -196,7 +196,7 @@ Object.assign(UI, {
       <div class="card"><div class="nm">${houses.length - owned.length}</div><div class="ds">Town rentals</div></div>
       <div class="card"><div class="nm">${tkS(L.stats.landSold || 0)}</div><div class="ds">Land sold to citizens</div></div></div>
       <div class="card" style="margin-top:10px;flex-direction:row;gap:10px;text-align:left"><div class="ic" style="font-size:30px;height:auto">🏘️</div>
-      <div style="flex:1"><div class="nm">Residential zones</div><div class="muted" style="font-size:12px">${Object.keys(Game.s.zones || {}).length ? Object.keys(Game.s.zones).length + ' tiles zoned. Citizens only build inside zones.' : 'No zones yet: citizens build on free land next to roads.'}</div></div>
+      <div style="flex:1"><div class="nm">Zones: 🏘️ homes · 🏭 industry · 🏪 shops</div><div class="muted" style="font-size:12px">${Object.keys(Game.s.zones || {}).length ? Object.keys(Game.s.zones).length + ' tiles zoned. Citizens build homes, factories and shops in their own zones.' : 'No zones yet: citizens choose places by the neighbourhood (factories together, homes away from them, shops near homes).'}</div></div>
       <button class="btn btn-sm btn-green" data-act="zoneTool">Zone</button></div>`;
     if (forSale.length) h += `<div class="section-title">🏷️ For sale</div>` + forSale.map(b => `<button class="prow" data-act="household" data-id="${b.id}"><span class="pe">🏷️</span><span class="pn"><b>${BUILDINGS[b.type].name} #${b.id}</b><small>Seller: ${esc(Life.name(Life.get(b.owner)))}</small></span><span class="pb">${tkS(b.forSale)}</span></button>`).join('');
     h += `<div class="section-title">📜 Property & money ledger</div>`;

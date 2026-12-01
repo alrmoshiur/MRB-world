@@ -685,7 +685,7 @@ const UI = {
       const types = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].cat === t && !BUILDINGS[k].privateOnly);
       types.sort((a, b) => BUILDINGS[a].level - BUILDINGS[b].level);
       let h = '<div class="grid">';
-      if (t === 'road') h += `<button class="card tap" data-act="zoneTool"><div class="ic th" style="font-size:46px">🏘️</div><div class="nm">Residential Zone</div><div class="ds">Paint land where citizens may buy plots and build their own homes.</div><div class="pr">Free</div></button>`;
+      if (t === 'road') h += `<button class="card tap" data-act="zoneTool"><div class="ic th" style="font-size:46px">🏘️</div><div class="nm">Zones</div><div class="ds">Paint 🏘️ homes, 🏭 industry or 🏪 shops & offices zones. Citizens build each kind in its own zone.</div><div class="pr">Free</div></button>`;
       for (const k of types) {
         const d = BUILDINGS[k];
         const why = Game.buyBlock(k);
@@ -884,7 +884,7 @@ const UI = {
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v9.7.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v9.8.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {

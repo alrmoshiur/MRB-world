@@ -74,7 +74,7 @@ Object.assign(Land, {
       let cost = 0, ok = true;
       for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
         const i = y * MAP + x;
-        if (!Game.isUnlocked(x, y) || reserved.has(i) || (typeof Water !== 'undefined' && Water.has(x, y))) { ok = false; break; }
+        if (!Game.isUnlocked(x, y) || reserved.has(i) || (typeof Water !== 'undefined' && Water.has(x, y)) || !Districts.allowed(type, i)) { ok = false; break; }
         const o = Game.at(x, y);
         if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
         const ow = a[i];
@@ -92,7 +92,7 @@ Object.assign(Land, {
       const link = this.linkFor(gx, gy, d.w, d.h, am);
       if (!link || link.some(([x, y]) => reserved.has(y * MAP + x))) continue;
       const roadCost = link.length * ROAD_TILE_COST;
-      const score = cost + roadCost + Math.hypot(gx - cx, gy - cy) * 4;
+      const score = cost + roadCost + Math.hypot(gx - cx, gy - cy) * 4 + Districts.score(type, gx, gy, d.w, d.h);
       if (!best || score < best.score) best = { gx, gy, cost: cost + roadCost, landCost: cost, roadCost, link, score, own: false };
     }
     return best;
