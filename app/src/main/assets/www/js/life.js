@@ -288,10 +288,10 @@ const Life = {
       const a = this.ageM(p);
       if (a >= 72 && a < 216) { if (school) p.sy++; }
       if (a === 216) {
-        if (p.sy >= 48 && p.edu < 1) { p.edu = 1; this.addEv(p, 'Graduated from school 🎓'); }
+        if (p.sy >= 48 && p.edu < 1 && (!p.tr || p.tr[2] >= 20)) { p.edu = 1; this.addEv(p, 'Graduated from school 🎓'); }
         this.addEv(p, 'Became an adult');
       }
-      if (a >= 216 && a < 264 && uni && p.edu >= 1 && !p.job) p.uy++;
+      if (a >= 216 && a < 264 && uni && p.edu >= 1 && !p.job && (!p.tr || p.tr[2] >= 45)) p.uy++;
       if (a === 264 && p.uy >= 36 && p.edu < 2) {
         p.edu = 2; this.addEv(p, 'Graduated from university 🎓');
         this.addNews('grad', `${this.name(p)} graduated from the University!`, [p.id]);
@@ -355,7 +355,7 @@ const Life = {
     for (const p of this.living) {
       const a = this.ageM(p);
       if (p.job) {
-        const wage = this.wageOf(this.jobType(p), p.edu) / 12;
+        const wage = (this.wageFor ? this.wageFor(p) : this.wageOf(this.jobType(p), p.edu)) / 12;
         const tax = wage * this.taxRate();
         p.bal += wage - tax; p.earned += wage; p.tax += tax; p.incY += wage;
         taxM += tax; incomeM += wage;
@@ -488,10 +488,10 @@ const Life = {
       this.addEv(p, `Moved into ${BUILDINGS[b.type].name} #${b.id}`);
     }
   },
-  findPlot(type) {
+  findPlot(type, anyLand) {
     const d = BUILDINGS[type];
     const zones = Game.s.zones || {};
-    const useZones = Object.keys(zones).length > 0;
+    const useZones = !anyLand && Object.keys(zones).length > 0;
     const th = Game.townHall();
     const cx = th ? th.gx + 1 : 24, cy = th ? th.gy + 1 : 24;
     const cands = [];

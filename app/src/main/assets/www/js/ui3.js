@@ -302,7 +302,8 @@ Object.assign(UI, {
         h += `<div class="card" style="text-align:left;align-items:stretch;gap:8px">
           <div class="row between"><span class="nm">🐬 Your MySQL database</span>${badge}</div>
           <div class="muted" style="font-size:12px">Citizens, families, bank accounts, homes, news and the land ledger are stored live in your MySQL database through the MRB World server API on your website.</div>
-          <label class="lbl">Server address</label><input id="cl-server" class="text" placeholder="https://yourdomain.com/mrbworld" value="${esc((c.server || '').replace(/\/api\.php$/, ''))}">
+          <label class="lbl">Server address</label><input id="cl-server" class="text" placeholder="https://capacanbd.com/mrbworld" value="${esc((c.server || 'https://capacanbd.com/mrbworld').replace(/\/api\.php$/, ''))}">
+          ${!(c.townId && c.provider === 'server') ? `<label class="lbl">Admin password (only needed once, to register this town)</label><input id="cl-pass" class="text" type="password" placeholder="••••••••">` : ''}
           ${c.townId && c.provider === 'server' ? `<label class="lbl">Town ID</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:14px;justify-content:center">${esc(c.townId)}</div>
           <label class="lbl">Secret key (keep private — needed to load this town on another phone)</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:11px;word-break:break-all;justify-content:center">${esc(c.token || '')}</div>` : ''}
           ${c.lastSync && c.provider === 'server' ? `<div class="muted" style="font-size:12px">Last sync: ${new Date(c.lastSync).toLocaleTimeString()} · ${c.lastCount || 0} citizen records</div>` : ''}
@@ -397,7 +398,8 @@ Object.assign(UI.acts, {
     if (prov === 'server') {
       const server = $('#cl-server').value.trim();
       if (!server) { UI.toast('Enter your server address', '🐬', true); return; }
-      opts = { provider: 'server', server };
+      const pe = $('#cl-pass');
+      opts = { provider: 'server', server, password: pe ? pe.value : '' };
     } else {
       const url = $('#cl-url').value.trim();
       if (!url) { UI.toast('Enter your Firebase database URL', '🔥', true); return; }

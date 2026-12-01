@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS mrb_citizens (
   home             VARCHAR(40)  NULL,
   sim              LONGTEXT     NULL,
   updated_at       DATETIME     NOT NULL,
+  wealth_class     VARCHAR(20)  NULL,
+  net_worth        BIGINT       NOT NULL DEFAULT 0,
+  vehicle          VARCHAR(30)  NULL,
+  traits           VARCHAR(40)  NULL,
+  wish             VARCHAR(120) NULL,
+  activity         VARCHAR(120) NULL,
+  mood             INT          NULL,
   PRIMARY KEY (town_id, cid),
   KEY idx_name (town_id, last_name, first_name),
   KEY idx_alive (town_id, alive),
@@ -79,4 +86,35 @@ CREATE TABLE IF NOT EXISTS mrb_ledger (
   amount      BIGINT       NOT NULL DEFAULT 0,
   note        VARCHAR(200) NULL,
   PRIMARY KEY (town_id, lid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS mrb_enterprises (
+  town_id           VARCHAR(24)  NOT NULL,
+  eid               INT          NOT NULL,
+  type              VARCHAR(30)  NOT NULL,
+  name              VARCHAR(90)  NOT NULL,
+  owner_id          INT          NULL,
+  owner_name        VARCHAR(90)  NULL,
+  employees         INT          NOT NULL DEFAULT 0,
+  revenue_last_year BIGINT       NOT NULL DEFAULT 0,
+  profit_last_year  BIGINT       NOT NULL DEFAULT 0,
+  value             BIGINT       NOT NULL DEFAULT 0,
+  invested          BIGINT       NOT NULL DEFAULT 0,
+  founded           VARCHAR(20)  NULL,
+  status            VARCHAR(20)  NULL,
+  PRIMARY KEY (town_id, eid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS mrb_permits (
+  town_id         VARCHAR(24)  NOT NULL,
+  pid             INT          NOT NULL,
+  applicant_id    INT          NULL,
+  applicant_name  VARCHAR(90)  NULL,
+  type            VARCHAR(30)  NOT NULL,
+  name            VARCHAR(90)  NOT NULL,
+  investment      BIGINT       NOT NULL DEFAULT 0,
+  jobs            INT          NOT NULL DEFAULT 0,
+  applied         VARCHAR(20)  NULL,
+  status          VARCHAR(20)  NOT NULL,
+  PRIMARY KEY (town_id, pid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

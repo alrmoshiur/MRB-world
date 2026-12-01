@@ -2,7 +2,18 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v3.1.0.apk`](dist/MRB-World-v3.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v4.0.0.apk`](dist/MRB-World-v4.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 4.0: a society that runs itself
+
+- **Personalities:** every citizen has five traits: ambition, thrift, intelligence, sociability and risk-taking. Traits are partly inherited from parents and shape education, spending, saving and career choices.
+- **Rich and poor:** five wealth classes (Poor, Working, Middle, Upper middle, Rich) based on net worth (money, houses, businesses, car). Citizens spend according to income, wealth and thrift, and 5% sales tax goes to the town.
+- **Cars are bought, not spawned:** citizens buy scooters, city cars, sedans, SUVs or luxury cars when they can afford them. Only owners' cars drive on the roads.
+- **Daily life on the map:** citizens commute along real road routes (to work, school or university in the morning, home in the evening, errands during the day), on foot or by their own car. Tap anyone to open their full profile and database record.
+- **Private enterprise with permits:** ambitious citizens with savings apply to the Mayor (📝 Permits Office) to open farms, shops and factories. Approved projects are privately owned: they hire staff, pay wages and 15% business tax, earn profit, or go bankrupt and are taken over by the town. Buildings the Mayor builds are government property.
+- **Wishes, mood and activity:** each profile shows what the citizen is doing right now, their wish, their mood and their personality.
+- **Graphics:** connected roads with lane markings, kerbs, sidewalks and zebra crossings; cast shadows; detailed people (clothes, hair, walking animation, school bags, walking sticks); detailed vehicles with headlights; owner flags and name plates on private businesses; family farms with growing crops.
+- **Server:** the restricted admin dashboard requires a password login. Connecting a town from the app needs the admin password once. Enterprises and permits are stored in new MySQL tables.
 
 ## What's new in 3.1: your own MySQL database
 

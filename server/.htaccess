@@ -1,6 +1,6 @@
 # Keep secrets and internal files private
-<FilesMatch "^(config\.php|config\.sample\.php|schema\.sql|\.installed.*)$">
+<FilesMatch "^(config\.php|config\.sample\.php|schema\.sql|README\.md|\.installed.*)$">
   Require all denied
 </FilesMatch>
 Options -Indexes
-DirectoryIndex index.html
+DirectoryIndex index.php

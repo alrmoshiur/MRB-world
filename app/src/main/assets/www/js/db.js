@@ -125,7 +125,10 @@ const Cloud = {
       job: Life.jobTitle(p), education: EDU_NAMES[p.edu], account: p.acct,
       balance: Math.round(p.bal), earned: Math.round(p.earned), taxPaid: Math.round(p.tax), incomeLastYear: p.inc,
       home: b ? `${BUILDINGS[b.type].name} #${b.id}` : null,
-      sim: { life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, mv: p.mv ?? null, ev: p.ev.slice(-15) },
+      wealthClass: Life.wealthClass ? Life.wealthClass(p).name : null, netWorth: Life.netWorth ? Math.round(Life.netWorth(p)) : Math.round(p.bal),
+      vehicle: p.car ? VEHICLES[p.car.m].name : null, traits: p.tr ? p.tr.join('/') : null,
+      wish: p.dead == null && Life.wish ? Life.wish(p).t : null, activity: p.dead == null && Life.activity ? Life.activity(p).t : null, mood: p.dead == null && Life.mood ? Life.mood(p) : null,
+      sim: { tr: p.tr || null, car: p.car || null, cls: p.cls ?? null, rej: p.rej || null, spent: Math.round(p.spent || 0), life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, mv: p.mv ?? null, ev: p.ev.slice(-15) },
     };
   },
   coreState() {
@@ -142,7 +145,19 @@ const Cloud = {
       employed: sm.employed, unemployed: sm.unemployed, homeless: sm.homeless, deceased: sm.dead,
       wealth: Math.round(sm.wealth), taxPerMin: Math.round(Life.taxPerMin()), happiness: Game.happiness(),
       townHall: Game.thInfo().name, stats: Game.s.life.stats, updatedAt: Date.now(),
+      cars: Life.living.filter(p => p.car).length, enterprises: Game.s.buildings.filter(b => b.priv).length,
     };
+  },
+  enterprisesList() {
+    return Game.s.buildings.filter(b => b.priv && b.ent).map(b => ({
+      id: b.id, type: BUILDINGS[b.type].name, name: b.ent.name, ownerId: b.owner, owner: Life.name(Life.get(b.owner)),
+      employees: (Life.workers.get(b.id) || []).filter(w => w.id !== b.owner).length, revenue: b.ent.rev || 0, profit: b.ent.prof || 0,
+      value: b.ent.value || 0, invested: b.ent.invest || 0, founded: Life.dateStr(b.ent.founded || 0), status: b.cons !== undefined ? 'construction' : 'open',
+    }));
+  },
+  permitsList() {
+    return (Game.s.life.permits || []).slice(0, 80).map(a => ({ id: a.id, by: a.by, applicant: Life.name(Life.get(a.by)), type: BUILDINGS[a.type].name, name: a.name,
+      investment: a.inv, jobs: a.jobs, applied: Life.dateStr(a.m), status: a.st }));
   },
   properties() {
     return Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house').map(b => ({
@@ -183,7 +198,8 @@ const Cloud = {
   async syncServer(force) {
     const c = this.cfg();
     if (!c.townId || !c.token) {
-      const r = await this.sreq('register', {}, { name: Game.s.town || 'My Town' });
+      const r = await this.sreq('register', {}, { name: Game.s.town || 'My Town', password: this.pendingPassword || '' });
+      this.pendingPassword = null;
       c.townId = r.town_id; c.token = r.token;
       this.lastFull = 0; this.lastState = 0; this.sentNews = 0; this.sentLedger = 0;
       Game.save();
@@ -201,7 +217,7 @@ const Cloud = {
     for (const e of Life.ledger) { if (e.id <= this.sentLedger) break; ledger.push({ id: e.id, month: e.m, type: e.type, from: this.partyName(e.from), to: this.partyName(e.to), amount: e.amt, note: e.note }); }
     if (ledger.length) first.ledger = ledger;
     const withState = force || now - this.lastState > 60000;
-    if (withState) { first.state = this.coreState(); first.properties = this.properties(); }
+    if (withState) { first.state = this.coreState(); first.properties = this.properties(); first.enterprises = this.enterprisesList(); first.permits = this.permitsList(); }
     let sent = 0;
     for (let i = 0; i === 0 || i < citizens.length; i += 300) {
       const body = i === 0 ? Object.assign(first, { citizens: citizens.slice(0, 300) }) : { citizens: citizens.slice(i, i + 300) };
@@ -282,6 +298,7 @@ const Cloud = {
       const url = this.apiUrl(opts.server);
       if (url !== c.server) { c.townId = ''; c.token = ''; }
       c.server = url;
+      this.pendingPassword = opts.password || '';
     } else {
       c.url = this.normUrl(opts.url); c.apiKey = (opts.apiKey || '').trim();
       c.townId = (opts.townId || '').trim() || (c.townId && c.townId.startsWith('town-') ? c.townId : this.newTownId());
@@ -343,6 +360,7 @@ const Cloud = {
       bal: r.balance || 0, earned: r.earned || 0, tax: r.taxPaid || 0, inc: r.incomeLastYear || 0, incY: 0,
       wantKids: sim.wantKids || 12, due: sim.due ?? null, pregBy: sim.pregBy || null, lastBirth: sim.lastBirth ?? -99, marryAge: sim.marryAge || 240,
       look: sim.look || [id % 5, id % 5, id % 8], acct: r.account, ev, married: sim.married ?? null, mv: sim.mv ?? null,
+      tr: sim.tr || null, car: sim.car || null, cls: sim.cls ?? null, rej: sim.rej || null, spent: sim.spent || 0,
       homeName: r.home, simHome: sim.home || null,
     };
   },

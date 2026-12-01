@@ -20,14 +20,37 @@
 declare(strict_types=1);
 
 header('Content-Type: application/json; charset=utf-8');
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, X-Town-Token');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 $CFG = require __DIR__ . '/config.php';
+session_name('mrbadmin');
+session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+session_start();
+
+function isAdmin(): bool { return !empty($_SESSION['admin']); }
+function checkPassword(string $pw): bool {
+    global $CFG;
+    $hash = $CFG['admin_password_hash'] ?? '';
+    return $hash !== '' && password_verify($pw, $hash);
+}
+/** Reading a town needs the admin login or that town's secret key. */
+function requireRead(string $town): void {
+    if (isAdmin()) return;
+    $tok = $_SERVER['HTTP_X_TOWN_TOKEN'] ?? '';
+    if ($tok) {
+        $st = db()->prepare('SELECT token_hash FROM mrb_towns WHERE id = ?');
+        $st->execute([$town]);
+        $h = $st->fetchColumn();
+        if ($h && hash_equals($h, hash('sha256', $tok))) return;
+    }
+    fail('Login required', 401);
+}
 
 function out($data, int $code = 200): void {
     http_response_code($code);
@@ -66,6 +89,11 @@ function install(): void {
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
             if (stripos($stmt, 'CREATE TABLE') === 0) $pdo->exec($stmt);
         }
+        // v2 columns (added to older installs)
+        $have = array_column($pdo->query('SHOW COLUMNS FROM mrb_citizens')->fetchAll(), 'Field');
+        $add = ['wealth_class' => 'VARCHAR(20) NULL', 'net_worth' => 'BIGINT NOT NULL DEFAULT 0', 'vehicle' => 'VARCHAR(30) NULL',
+                'traits' => 'VARCHAR(40) NULL', 'wish' => 'VARCHAR(120) NULL', 'activity' => 'VARCHAR(120) NULL', 'mood' => 'INT NULL'];
+        foreach ($add as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE mrb_citizens ADD COLUMN $col $def");
     } catch (PDOException $e) {
         fail('Could not create tables: ' . $e->getMessage(), 500);
     }
@@ -106,9 +134,33 @@ case 'ping':
     db();
     out(['ok' => true, 'service' => 'MRB World API', 'schema' => SCHEMA_VERSION, 'time' => date('c')]);
 
+case 'login': {
+    if ($method !== 'POST') fail('POST required', 405);
+    $d = body();
+    if (!checkPassword((string)($d['password'] ?? ''))) { sleep(1); fail('Wrong password', 403); }
+    session_regenerate_id(true);
+    $_SESSION['admin'] = true;
+    out(['ok' => true]);
+}
+
+case 'logout':
+    $_SESSION = [];
+    session_destroy();
+    out(['ok' => true]);
+
+case 'me':
+    out(['ok' => true, 'admin' => isAdmin()]);
+
+case 'towns': {
+    if (!isAdmin()) fail('Login required', 401);
+    $rows = db()->query('SELECT id, name, game_date, population, updated_at FROM mrb_towns ORDER BY updated_at DESC')->fetchAll();
+    out(['ok' => true, 'towns' => $rows]);
+}
+
 case 'register': {
     if ($method !== 'POST') fail('POST required', 405);
     $d = body();
+    if (!isAdmin() && !checkPassword((string)($d['password'] ?? ''))) { sleep(1); fail('Wrong password', 403); }
     $name = trim(s($d['name'] ?? 'My Town', 80) ?? 'My Town') ?: 'My Town';
     $id = 'town-' . substr(bin2hex(random_bytes(8)), 0, 12);
     $token = bin2hex(random_bytes(24));
@@ -140,13 +192,16 @@ case 'sync': {
         if (!empty($d['citizens']) && is_array($d['citizens'])) {
             $st = $pdo->prepare('INSERT INTO mrb_citizens
                 (town_id,cid,first_name,last_name,gender,born_month,born_label,died_month,died_label,age,alive,father_id,mother_id,spouse_id,children,
-                 job,education,account_no,balance,earned,tax_paid,income_last_year,home,sim,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                 job,education,account_no,balance,earned,tax_paid,income_last_year,home,sim,updated_at,
+                 wealth_class,net_worth,vehicle,traits,wish,activity,mood)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE first_name=VALUES(first_name),last_name=VALUES(last_name),gender=VALUES(gender),born_month=VALUES(born_month),
                  born_label=VALUES(born_label),died_month=VALUES(died_month),died_label=VALUES(died_label),age=VALUES(age),alive=VALUES(alive),
                  father_id=VALUES(father_id),mother_id=VALUES(mother_id),spouse_id=VALUES(spouse_id),children=VALUES(children),job=VALUES(job),
                  education=VALUES(education),account_no=VALUES(account_no),balance=VALUES(balance),earned=VALUES(earned),tax_paid=VALUES(tax_paid),
-                 income_last_year=VALUES(income_last_year),home=VALUES(home),sim=VALUES(sim),updated_at=VALUES(updated_at)');
+                 income_last_year=VALUES(income_last_year),home=VALUES(home),sim=VALUES(sim),updated_at=VALUES(updated_at),
+                 wealth_class=VALUES(wealth_class),net_worth=VALUES(net_worth),vehicle=VALUES(vehicle),traits=VALUES(traits),wish=VALUES(wish),
+                 activity=VALUES(activity),mood=VALUES(mood)');
             foreach ($d['citizens'] as $c) {
                 if (!is_array($c) || !isset($c['id'])) continue;
                 $st->execute([$town, i($c['id']), s($c['first'] ?? '', 40), s($c['last'] ?? '', 40), ($c['gender'] ?? '') === 'male' ? 'male' : 'female',
@@ -154,7 +209,9 @@ case 'sync': {
                     i($c['age'] ?? 0), !empty($c['alive']) ? 1 : 0, i($c['father'] ?? null), i($c['mother'] ?? null), i($c['spouse'] ?? null),
                     json_encode($c['children'] ?? []), s($c['job'] ?? null, 40), s($c['education'] ?? '', 30), s($c['account'] ?? '', 24),
                     i($c['balance'] ?? 0), i($c['earned'] ?? 0), i($c['taxPaid'] ?? 0), i($c['incomeLastYear'] ?? 0), s($c['home'] ?? null, 40),
-                    json_encode($c['sim'] ?? null, JSON_UNESCAPED_UNICODE), $now]);
+                    json_encode($c['sim'] ?? null, JSON_UNESCAPED_UNICODE), $now,
+                    s($c['wealthClass'] ?? null, 20), i($c['netWorth'] ?? 0), s($c['vehicle'] ?? null, 30), s($c['traits'] ?? null, 40),
+                    s($c['wish'] ?? null, 120), s($c['activity'] ?? null, 120), i($c['mood'] ?? null)]);
                 $n++;
             }
         }
@@ -167,6 +224,18 @@ case 'sync': {
             $st = $pdo->prepare('INSERT INTO mrb_properties (town_id,pid,type,owner_id,owner_name,value,for_sale,residents,capacity) VALUES (?,?,?,?,?,?,?,?,?)');
             foreach ($d['properties'] as $x) $st->execute([$town, i($x['id']), s($x['type'] ?? '', 30), i($x['ownerId'] ?? null), s($x['owner'] ?? '', 90),
                 i($x['value'] ?? 0), i($x['forSale'] ?? 0), i($x['residents'] ?? 0), i($x['capacity'] ?? 0)]);
+        }
+        if (isset($d['enterprises']) && is_array($d['enterprises'])) {
+            $pdo->prepare('DELETE FROM mrb_enterprises WHERE town_id=?')->execute([$town]);
+            $st = $pdo->prepare('INSERT INTO mrb_enterprises (town_id,eid,type,name,owner_id,owner_name,employees,revenue_last_year,profit_last_year,value,invested,founded,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            foreach ($d['enterprises'] as $x) $st->execute([$town, i($x['id']), s($x['type'] ?? '', 30), s($x['name'] ?? '', 90), i($x['ownerId'] ?? null), s($x['owner'] ?? '', 90),
+                i($x['employees'] ?? 0), i($x['revenue'] ?? 0), i($x['profit'] ?? 0), i($x['value'] ?? 0), i($x['invested'] ?? 0), s($x['founded'] ?? '', 20), s($x['status'] ?? '', 20)]);
+        }
+        if (!empty($d['permits']) && is_array($d['permits'])) {
+            $st = $pdo->prepare('INSERT INTO mrb_permits (town_id,pid,applicant_id,applicant_name,type,name,investment,jobs,applied,status) VALUES (?,?,?,?,?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE status=VALUES(status)');
+            foreach ($d['permits'] as $x) $st->execute([$town, i($x['id']), i($x['by'] ?? null), s($x['applicant'] ?? '', 90), s($x['type'] ?? '', 30), s($x['name'] ?? '', 90),
+                i($x['investment'] ?? 0), i($x['jobs'] ?? 0), s($x['applied'] ?? '', 20), s($x['status'] ?? '', 20)]);
         }
         if (!empty($d['ledger']) && is_array($d['ledger'])) {
             $st = $pdo->prepare('INSERT IGNORE INTO mrb_ledger (town_id,lid,game_month,type,from_party,to_party,amount,note) VALUES (?,?,?,?,?,?,?,?)');
@@ -183,6 +252,7 @@ case 'sync': {
 
 case 'town': {
     $town = townId();
+    requireRead($town);
     $st = db()->prepare('SELECT id,name,game_month,game_date,population,meta,created_at,updated_at FROM mrb_towns WHERE id=?');
     $st->execute([$town]);
     $row = $st->fetch();
@@ -196,15 +266,17 @@ case 'town': {
 
 case 'citizens': {
     $town = townId();
+    requireRead($town);
     $where = ['town_id = ?']; $args = [$town];
     $f = $_GET['filter'] ?? 'alive';
     if ($f === 'alive') $where[] = 'alive = 1'; elseif ($f === 'dead') $where[] = 'alive = 0';
     if (!empty($_GET['q'])) { $where[] = "(CONCAT(first_name,' ',last_name) LIKE ? OR account_no LIKE ?)"; $q = '%' . $_GET['q'] . '%'; $args[] = $q; $args[] = $q; }
-    $order = ['age' => 'born_month ASC', 'young' => 'born_month DESC', 'name' => 'last_name, first_name', 'balance' => 'balance DESC'][$_GET['sort'] ?? 'age'] ?? 'born_month ASC';
+    $order = ['age' => 'born_month ASC', 'young' => 'born_month DESC', 'name' => 'last_name, first_name', 'balance' => 'balance DESC', 'wealth' => 'net_worth DESC'][$_GET['sort'] ?? 'age'] ?? 'born_month ASC';
     $limit = max(1, min(5000, (int)($_GET['limit'] ?? 500)));
     $offset = max(0, (int)($_GET['offset'] ?? 0));
     $st = db()->prepare('SELECT cid id, first_name first, last_name last, gender, born_label born, died_label died, age, alive, father_id father, mother_id mother,
-        spouse_id spouse, job, education, account_no account, balance, earned, tax_paid taxPaid, income_last_year incomeLastYear, home
+        spouse_id spouse, job, education, account_no account, balance, earned, tax_paid taxPaid, income_last_year incomeLastYear, home,
+        wealth_class wealthClass, net_worth netWorth, vehicle, wish, activity, mood
         FROM mrb_citizens WHERE ' . implode(' AND ', $where) . " ORDER BY $order LIMIT $limit OFFSET $offset");
     $st->execute($args);
     out(['ok' => true, 'citizens' => $st->fetchAll()]);
@@ -212,6 +284,7 @@ case 'citizens': {
 
 case 'citizen': {
     $town = townId();
+    requireRead($town);
     $st = db()->prepare('SELECT * FROM mrb_citizens WHERE town_id=? AND cid=?');
     $st->execute([$town, (int)($_GET['cid'] ?? 0)]);
     $c = $st->fetch();
@@ -234,6 +307,7 @@ case 'citizen': {
 
 case 'news': {
     $town = townId();
+    requireRead($town);
     $limit = max(1, min(500, (int)($_GET['limit'] ?? 100)));
     $st = db()->prepare("SELECT nid id, date_label date, type, text FROM mrb_news WHERE town_id=? ORDER BY nid DESC LIMIT $limit");
     $st->execute([$town]);
@@ -242,6 +316,7 @@ case 'news': {
 
 case 'properties': {
     $town = townId();
+    requireRead($town);
     $st = db()->prepare('SELECT pid id, type, owner_id ownerId, owner_name owner, value, for_sale forSale, residents, capacity FROM mrb_properties WHERE town_id=? ORDER BY pid');
     $st->execute([$town]);
     out(['ok' => true, 'properties' => $st->fetchAll()]);
@@ -249,10 +324,27 @@ case 'properties': {
 
 case 'ledger': {
     $town = townId();
+    requireRead($town);
     $limit = max(1, min(1000, (int)($_GET['limit'] ?? 100)));
     $st = db()->prepare("SELECT lid id, game_month month, type, from_party `from`, to_party `to`, amount, note FROM mrb_ledger WHERE town_id=? ORDER BY lid DESC LIMIT $limit");
     $st->execute([$town]);
     out(['ok' => true, 'ledger' => $st->fetchAll()]);
+}
+
+case 'enterprises': {
+    $town = townId();
+    requireRead($town);
+    $st = db()->prepare('SELECT eid id, type, name, owner_id ownerId, owner_name owner, employees, revenue_last_year revenue, profit_last_year profit, value, invested, founded, status FROM mrb_enterprises WHERE town_id=? ORDER BY value DESC');
+    $st->execute([$town]);
+    out(['ok' => true, 'enterprises' => $st->fetchAll()]);
+}
+
+case 'permits': {
+    $town = townId();
+    requireRead($town);
+    $st = db()->prepare('SELECT pid id, applicant_id applicantId, applicant_name applicant, type, name, investment, jobs, applied, status FROM mrb_permits WHERE town_id=? ORDER BY pid DESC LIMIT 200');
+    $st->execute([$town]);
+    out(['ok' => true, 'permits' => $st->fetchAll()]);
 }
 
 case 'export': {

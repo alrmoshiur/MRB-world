@@ -492,3 +492,17 @@ input.text:focus { border-color: var(--gold); }
 #btn-play.disabled { filter: grayscale(.7); opacity: .7; animation: none; }
 .frow:has(.wrapchips) { align-items: flex-start; }
 .frow > span:first-child { padding-top: 2px; }
+
+/* ---------- v4: society ---------- */
+.now { background: linear-gradient(135deg, #f0f8ff, #fff7e6); }
+.trait { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.trait > span { color: var(--ink-soft); font-weight: 500; }
+.trait .bar { height: 14px; }
+.trait .bar i { background: linear-gradient(90deg, #8ec5ff, #3f7fd0); }
+.dbrec { margin-top: 14px; background: #fff; border: 2px solid #f0dcb4; border-radius: 14px; padding: 8px 10px; }
+.dbrec summary { cursor: pointer; font-size: 15px; }
+.dbrec table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12.5px; font-family: ui-monospace, monospace; }
+.dbrec td { border-bottom: 1px dashed #f0dcb4; padding: 3px 4px; vertical-align: top; word-break: break-word; }
+.dbrec td:first-child { color: var(--ink-soft); width: 42%; }
+.permit { border-color: #ffd27a; }
+.prow .pe img { display: block; }

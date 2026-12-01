@@ -9,4 +9,7 @@ return [
     'db_name' => 'YOUR_DATABASE',
     'db_user' => 'YOUR_USERNAME',
     'db_pass' => 'YOUR_PASSWORD',
+    // Admin password for the dashboard and for connecting a town from the app.
+    // Create the hash with:  php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"
+    'admin_password_hash' => '',
 ];

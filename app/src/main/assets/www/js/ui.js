@@ -37,6 +37,7 @@ const UI = {
     Events.on('month', () => { Render.syncCitizens(); });
     $('#lvl').onclick = () => { Audio2.play('open'); this.openOffice(); };
     $('#btn-ach').onclick = () => { Audio2.play('open'); this.openAchievements(); };
+    $('#btn-permits').onclick = () => { Audio2.play('open'); this.openPermits(); };
     $('#pill-happy').onclick = () => { Audio2.play('open'); this.openOffice('office'); };
     Events.on('thup', () => { this.thumbs2 = {}; });
 
@@ -95,6 +96,7 @@ const UI = {
     $('#happy').textContent = hap + '%';
     $('#happy-face').textContent = Game.happyFace(hap);
     this.badge('badge-ach', Game.achReady());
+    if (Life.ready) this.badge('badge-permits', Life.pendingPermits().length);
     const used = Game.barnUsed(), cap = Game.barnCap();
     $('#barn-fill').style.width = Math.min(100, used / cap * 100) + '%';
     $('#barn-fill').parentElement.classList.toggle('full', used >= cap);
@@ -251,7 +253,7 @@ const UI = {
       if (o.owner) {
         const ow = Life.get(o.owner);
         const [ax, ay] = this.anchor(o);
-        this.popover(ax, ay, `<h4>🚧 ${d.name}</h4><div class="muted">The ${esc(ow ? ow.ln : '')} family is building their new home.</div><div class="bar" data-end="${o.cons}" data-dur="${(Math.ceil((d.build || 10) / 15) + 1) * 30}" style="margin:0 0 6px"><i></i><span></span></div>${ow ? `<div class="row">${this.chipP(ow.id)}</div>` : ''}`);
+        this.popover(ax, ay, `<h4>🚧 ${o.ent ? esc(o.ent.name) : d.name}</h4><div class="muted">${o.priv ? `${esc(ow ? Life.name(ow) : 'A citizen')} is building a private ${d.name.toLowerCase()}.` : `The ${esc(ow ? ow.ln : '')} family is building their new home.`}</div><div class="bar" data-end="${o.cons}" data-dur="${(Math.ceil((d.build || 10) / 15) + 1) * 30}" style="margin:0 0 6px"><i></i><span></span></div>${ow ? `<div class="row">${this.chipP(ow.id)}</div>` : ''}`);
         this.tick(); return;
       }
       if (Game.consState(o) === 'ready') { this.finishBuild(o); }
@@ -265,6 +267,7 @@ const UI = {
       else { Audio2.play('click'); this.fieldPopover(o, sx, sy); }
       return;
     }
+    if (o.priv) { Audio2.play('open'); this.nav = []; this.openEnterprise(o); return; }
     if (d.cat === 'factory') { Audio2.play('open'); if (o.done.length) Game.collectFactory(o); this.openFactory(o); return; }
     if (d.animal) { this.tapPen(o, sx, sy); return; }
     if (d.cat === 'house') {
@@ -679,7 +682,7 @@ const UI = {
 
   openShop(tab) {
     this.openSheet('🛒', 'Shop', t => {
-      const types = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].cat === t);
+      const types = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].cat === t && !BUILDINGS[k].privateOnly);
       types.sort((a, b) => BUILDINGS[a].level - BUILDINGS[b].level);
       let h = '<div class="grid">';
       if (t === 'road') h += `<button class="card tap" data-act="zoneTool"><div class="ic th" style="font-size:46px">🏘️</div><div class="nm">Residential Zone</div><div class="ds">Paint land where citizens may buy plots and build their own homes.</div><div class="pr">Free</div></button>`;
@@ -881,7 +884,7 @@ const UI = {
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v3.1 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v4.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {
