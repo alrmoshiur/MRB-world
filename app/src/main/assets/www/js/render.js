@@ -225,6 +225,7 @@ const Render = {
     }
     if (Input && Input.inertia) Input.applyInertia(dt);
     this.updateCitizens(dt);
+    World.update(dt);
     this.updateFx(dt);
     this.draw();
   },
@@ -243,6 +244,7 @@ const Render = {
     const view = { x0: this.cam.x - vw / 2 - 80, x1: this.cam.x + vw / 2 + 80, y0: this.cam.y - vh / 2 - 140, y1: this.cam.y + vh / 2 + 60 };
     this.view = view;
 
+    World.drawSea(ctx);
     this.drawWaves(ctx, view);
     this.drawIsland(ctx);
     this.drawGround(ctx, view);
@@ -250,10 +252,13 @@ const Render = {
     this.drawFlat(ctx, view);
     this.drawObjects(ctx, view);
     this.drawGhost(ctx);
+    World.drawLighting(ctx, view);
     this.drawExpansionSigns(ctx, view);
-    this.drawBubbles(ctx, view);
     this.drawParticles(ctx);
+    World.drawBirds(ctx, view);
     this.drawClouds(ctx, view);
+    World.drawRainAndRainbow(ctx);
+    this.drawBubbles(ctx, view);
     this.drawFloats(ctx);
   },
 
@@ -378,12 +383,14 @@ const Render = {
       if (!this.inView(w[0], w[1], view)) continue;
       list.push({ k: c.x + c.y + 0.2, c });
     }
+    World.addDrawables(list, view);
     list.sort((a, b) => a.k - b.k);
     this.drawList = list;
     for (const it of list) {
       if (it.b) this.drawBuilding(ctx, it.b);
       else if (it.o) this.drawSprite(ctx, Sprites.obstacle(it.o.type), it.o.gx, it.o.gy);
       else if (it.c) this.drawCitizen(ctx, it.c);
+      else if (it.fn) it.fn(ctx);
       else this.drawSprite(ctx, Sprites.forestTree(it.f), it.gx, it.gy);
     }
   },
@@ -392,8 +399,9 @@ const Render = {
     const d = BUILDINGS[b.type];
     if (b.type === 'field') { this.drawCrop(ctx, b); return; }
     if (b.cons !== undefined) { this.drawConstruction(ctx, b); return; }
-    const spr = Sprites.building(b.type);
+    const spr = Sprites.forB(b);
     this.drawSprite(ctx, spr, b.gx, b.gy);
+    if (b.type === 'townhall' && Game.s.th.upEnd) this.drawScaffold(ctx, b, Game.thUpgradeState() === 'ready');
     if (d.animal) this.drawPen(ctx, b);
     if (b.type === 'windmill') this.drawWindmillBlades(ctx, b);
     if (b.type === 'fountain') this.drawFountainWater(ctx, b);
@@ -401,7 +409,12 @@ const Render = {
     if (b.type === 'lamp') this.drawLampGlow(ctx, b);
     if (d.cat === 'factory' && b.queue.length && Math.random() < 0.08) {
       const w = this.tileToWorld(b.gx + 0.75, b.gy + 0.75);
-      this.smoke(w[0], w[1] - 78);
+      this.smoke(w[0], w[1] - (b.type === 'mine' ? 20 : 78));
+    }
+    if (d.biz && b.stock && b.stock.length && Math.random() < 0.012 && this.cam.zoom > 0.6) {
+      // happy customers: little coin sparkles at the door
+      const w = this.tileToWorld(b.gx + d.w / 2, b.gy + d.h);
+      this.particles.push({ x: w[0], y: w[1] - 14, vx: 0, vy: -16, g: 0, life: 0, max: 1, c: '#ffd23f', s: 2.2, kind: 'spark' });
     }
     if (this.selected === b) this.drawFootprint(ctx, b.gx, b.gy, d.w, d.h, 'rgba(255,230,80,0.9)', true);
   },
@@ -452,7 +465,7 @@ const Render = {
       const my = st === 'producing' ? Math.cos(this.t * 0.33 + ph) * 0.25 : 0;
       const gx = b.gx + 1.2 + (i % 2) * 0.9 + mx, gy = b.gy + 1.4 + i * 0.5 + my;
       const w = this.tileToWorld(gx, gy);
-      const s = d.animal === 'chicken' ? 20 : 30;
+      const s = { chicken: 20, bee: 14, pig: 26 }[d.animal] || 30;
       const hop = st === 'producing' ? Math.abs(Math.sin(this.t * 3 + ph)) * 1.5 : 0;
       ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(w[0], w[1], s * 0.35, s * 0.15, 0, 0, 7); ctx.fill();
       const flip = Math.cos(this.t * 0.4 + ph) > 0;
@@ -539,7 +552,7 @@ const Render = {
     this.drawFootprint(ctx, g.gx, g.gy, d.w, d.h, ok ? 'rgba(80,230,120,0.45)' : 'rgba(255,70,70,0.45)');
     const bob = Math.sin(this.t * 4) * 2;
     ctx.save(); ctx.translate(0, -6 + bob);
-    this.drawSprite(ctx, Sprites.building(g.type), g.gx, g.gy, 0.85);
+    this.drawSprite(ctx, g.moving ? Sprites.forB(g.moving) : Sprites.building(g.type), g.gx, g.gy, 0.85);
     ctx.restore();
     // arrows hint
     const c = this.tileToWorld(g.gx + d.w / 2, g.gy + d.h / 2);
@@ -582,39 +595,63 @@ const Render = {
 
   /* status bubbles over buildings */
   bubbles: [],
+  bubbleStatus(b) {
+    const d = BUILDINGS[b.type];
+    let icon = null, ring = null, dim = false;
+    if (b.cons !== undefined) {
+      if (Game.consState(b) === 'ready') icon = '🔨';
+      else ring = 1 - (b.cons - Date.now()) / ((d.build || 1) * 1000);
+    } else if (b.type === 'townhall') {
+      const st = Game.thUpgradeState();
+      if (st === 'ready') icon = '🔨';
+      else if (Game.s.th.treasury >= Math.max(25, Game.thInfo().treasury * 0.25)) icon = '💰';
+      else if (st === 'building') ring = 1 - (Game.s.th.upEnd - Date.now()) / (TOWNHALL[Game.s.th.lv].build * 1000);
+    } else if (d.cat === 'factory') {
+      if (b.done.length) icon = ITEMS[RECIPES[b.type][b.done[0]].out].icon;
+      else if (b.queue.length) { const r = RECIPES[b.type][b.queue[0].r]; ring = 1 - (b.queue[0].end - Date.now()) / (r.time * 1000 * Game.factoryMult()); }
+    } else if (d.animal) {
+      const sts = b.animals.map(a => Game.animalState(a));
+      if (sts.includes('ready')) icon = ITEMS[ANIMALS[d.animal].product].icon;
+      else if (sts.includes('hungry')) { icon = ITEMS[ANIMALS[d.animal].feed].icon; dim = true; }
+    } else if (d.biz) {
+      if (b.reg >= Math.max(15, d.biz.cap * 0.15)) icon = '💰';
+      else if (!d.biz.tourism && !b.stock.length && b.reg < 1) { icon = '📦'; dim = true; }
+    } else if (d.cat === 'house' && Game.rentReady(b)) icon = '💰';
+    return { icon, ring, dim };
+  },
+  bubbleBg() {
+    if (this._bubbleBg) return this._bubbleBg;
+    const c = document.createElement('canvas'); c.width = 96; c.height = 104;
+    const x = c.getContext('2d'); x.scale(2, 2);
+    x.translate(24, 26);
+    x.shadowColor = 'rgba(0,0,0,.28)'; x.shadowBlur = 6; x.shadowOffsetY = 2;
+    x.fillStyle = '#fff';
+    x.beginPath(); x.arc(0, -4, 17, 0, 7); x.fill();
+    x.beginPath(); x.moveTo(-6, 10); x.lineTo(0, 19); x.lineTo(6, 10); x.fill();
+    return (this._bubbleBg = c);
+  },
   drawBubbles(ctx, view) {
     this.bubbles = [];
     const s = Math.max(0.8, Math.min(1.6, 1 / Math.sqrt(this.cam.zoom)));
+    const bg = this.bubbleBg();
     for (const b of Game.s.buildings) {
+      if (b.type === 'field' || b.type === 'road' || b.type === 'path') continue;
       const d = BUILDINGS[b.type];
-      let icon = null, ring = null;
-      if (b.cons !== undefined) {
-        const st = Game.consState(b);
-        if (st === 'ready') icon = '🔨';
-        else { const total = (d.build || 1) * 1000; ring = 1 - (b.cons - Date.now()) / total; }
-      } else if (d.cat === 'factory') {
-        if (b.done.length) icon = ITEMS[RECIPES[b.type][b.done[0]].out].icon;
-        else if (b.queue.length) { const r = RECIPES[b.type][b.queue[0].r]; ring = 1 - (b.queue[0].end - Date.now()) / (r.time * 1000); }
-      } else if (d.animal) {
-        const sts = b.animals.map(a => Game.animalState(a));
-        if (sts.includes('ready')) icon = ITEMS[ANIMALS[d.animal].product].icon;
-        else if (sts.includes('hungry')) icon = ITEMS[ANIMALS[d.animal].feed].icon;
-      } else if (d.cat === 'house' && Game.rentReady(b)) icon = '💰';
+      if (!d.biz && !d.animal && d.cat !== 'factory' && d.cat !== 'house' && b.cons === undefined && b.type !== 'townhall') continue;
+      const { icon, ring, dim } = this.bubbleStatus(b);
       if (!icon && ring === null) continue;
-      const top = d.cat === 'house' ? (b.type === 'tower' ? 120 : 76) : d.animal ? 40 : 92;
-      const w = this.tileToWorld(b.gx + d.w / 2, b.gy + d.h / 2);
-      const x = w[0], y = w[1] - top * (d.w / 3 + 0.4) - 6;
+      const spr = b.cons !== undefined ? Sprites.building(b.type) : Sprites.forB(b);
+      const w = this.tileToWorld(b.gx, b.gy);
+      const c = this.tileToWorld(b.gx + d.w / 2, b.gy + d.h / 2);
+      const x = c[0], y = Math.min(w[1] - spr.oy + 6, c[1] - 30) - 14;
       if (!this.inView(x, y, view)) continue;
       const bob = icon ? Math.sin(this.t * 3 + b.id) * 3 : 0;
       ctx.save(); ctx.translate(x, y + bob); ctx.scale(s, s);
       if (icon) {
-        ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(0, -4, 17, 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(0, 19); ctx.lineTo(6, 10); ctx.fill();
-        ctx.shadowColor = 'transparent';
-        const img = Sprites.emoji(icon, 40);
-        ctx.drawImage(img, -14, -18, 28, 28);
+        if (dim) ctx.globalAlpha = 0.85;
+        ctx.drawImage(bg, -24, -26, 48, 52);
+        ctx.drawImage(Sprites.emoji(icon, 40), -14, -18, 28, 28);
+        ctx.globalAlpha = 1;
         this.bubbles.push({ b, x, y: y - 4 * s, r: 22 * s });
       } else {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill();
@@ -622,6 +659,22 @@ const Render = {
       }
       ctx.restore();
     }
+  },
+
+  drawScaffold(ctx, b, ready) {
+    const P = (a, c, z = 0) => { const w = this.tileToWorld(b.gx + a, b.gy + c); return [w[0], w[1] - z]; };
+    ctx.strokeStyle = '#c98b3c'; ctx.lineWidth = 2;
+    const H = 70;
+    for (const [a, c] of [[0.15, 2.85], [2.85, 2.85], [2.85, 0.15]]) { ctx.beginPath(); ctx.moveTo(...P(a, c)); ctx.lineTo(...P(a, c, H)); ctx.stroke(); }
+    for (const z of [20, 45, H]) { ctx.beginPath(); ctx.moveTo(...P(0.15, 2.85, z)); ctx.lineTo(...P(2.85, 2.85, z)); ctx.lineTo(...P(2.85, 0.15, z)); ctx.stroke(); }
+    // crane
+    const base = P(2.9, 0.4);
+    ctx.strokeStyle = '#f2b705'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(base[0], base[1]); ctx.lineTo(base[0], base[1] - 120); ctx.lineTo(base[0] - 70, base[1] - 112); ctx.stroke();
+    const sw = Math.sin(this.t) * 6;
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(base[0] - 55, base[1] - 113); ctx.lineTo(base[0] - 55 + sw, base[1] - 80); ctx.stroke();
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(base[0] - 60 + sw, base[1] - 80, 10, 6);
+    if (!ready && Math.random() < 0.05) this.burst(b.gx + Math.random() * 3, b.gy + Math.random() * 3, 'dust', 2);
   },
 
   drawParticles(ctx) {
@@ -682,7 +735,7 @@ const Render = {
         if (Math.floor(t[0]) === o.gx && Math.floor(t[1]) === o.gy) return { obj: o };
         continue;
       }
-      const spr = it.b ? Sprites.building(o.type) : Sprites.obstacle(o.type);
+      const spr = it.b ? Sprites.forB(o) : Sprites.obstacle(o.type);
       const w = this.tileToWorld(o.gx, o.gy);
       const lx = wp[0] - (w[0] - spr.ox), ly = wp[1] - (w[1] - spr.oy);
       if (lx < 0 || ly < 0 || lx >= spr.w || ly >= spr.h) continue;

@@ -8,6 +8,11 @@ const COIN = '<span class="coin sm"></span>';
 const GEM = em('💎');
 const REPEAT_PLACE = new Set(['field', 'road', 'path', 'tree', 'pine', 'flowers', 'bush', 'lamp', 'bench']);
 
+function b_collect(o, hit) {
+  if (o.reg >= 1 && (hit.bubble || o.reg >= BUILDINGS[o.type].biz.cap * 0.15)) { Game.bizCollect(o); Audio2.play('coin'); return true; }
+  return false;
+}
+
 const UI = {
   mode: null,            // null | 'plant' | 'place' | 'edit'
   plantCrop: null,
@@ -29,7 +34,10 @@ const UI = {
     $('#pill-coins').onclick = () => { Audio2.play('open'); this.openBank(); };
     $('#pill-gems').onclick = () => { Audio2.play('open'); this.openBank(); };
     $('#pill-pop').onclick = () => { Audio2.play('click'); this.toast(`Residents ${Game.population()} / limit ${Game.popCap()}. Houses add residents, community buildings raise the limit.`, '😊'); };
-    $('#lvl').onclick = () => { Audio2.play('open'); this.openTown(); };
+    $('#lvl').onclick = () => { Audio2.play('open'); this.openOffice(); };
+    $('#btn-ach').onclick = () => { Audio2.play('open'); this.openAchievements(); };
+    $('#pill-happy').onclick = () => { Audio2.play('open'); this.openOffice('office'); };
+    Events.on('thup', () => { this.thumbs2 = {}; });
 
     $('#sheet-wrap').addEventListener('click', e => {
       if (e.target.closest('[data-close]')) { Audio2.play('close'); this.closeSheet(); return; }
@@ -81,6 +89,11 @@ const UI = {
     $('#xp-fill').style.width = (s.level >= MAX_LEVEL ? 100 : Math.min(100, s.xp / need * 100)) + '%';
     $('#xp-text').textContent = s.level >= MAX_LEVEL ? 'MAX' : `${s.xp}/${need}`;
     $('#town-name').textContent = s.town || 'My Town';
+    $('#clock').textContent = World.clockIcon();
+    const hap = Game.happiness();
+    $('#happy').textContent = hap + '%';
+    $('#happy-face').textContent = Game.happyFace(hap);
+    this.badge('badge-ach', Game.achReady());
     const used = Game.barnUsed(), cap = Game.barnCap();
     $('#barn-fill').style.width = Math.min(100, used / cap * 100) + '%';
     $('#barn-fill').parentElement.classList.toggle('full', used >= cap);
@@ -194,6 +207,7 @@ const UI = {
       Audio2.play('click');
       return;
     }
+    if (!this.mode && World.hitMayor(sx, sy)) { this.mayorTap(); return; }
     const hit = Render.pick(sx, sy);
     const o = hit.obj;
     if (this.mode === 'edit') {
@@ -243,7 +257,15 @@ const UI = {
     }
     if (o.type === 'barn') { Audio2.play('open'); this.openBarn(); return; }
     if (o.type === 'orders') { Audio2.play('open'); this.openOrders(); return; }
-    if (o.type === 'townhall') { Audio2.play('open'); this.openTown(); return; }
+    if (o.type === 'townhall') {
+      if (Game.thUpgradeState() === 'ready') { if (Game.finishThUpgrade()) this.celebrateTH(); return; }
+      if (hit.bubble && Game.collectTreasury()) { Audio2.play('coin'); return; }
+      Audio2.play('open'); this.openOffice(); return;
+    }
+    if (d.biz) {
+      if (b_collect(o, hit)) return;
+      Audio2.play('open'); this.openBusiness(o); return;
+    }
     Audio2.play('click');
     this.decorPopover(o, sx, sy);
   },
@@ -653,6 +675,8 @@ const UI = {
         if (d.pop) extra = `<span class="chip ok">😊 +${d.pop}</span>`;
         if (d.cap) extra = `<span class="chip ok">👥 limit +${d.cap}</span>`;
         if (d.needPop) extra = `<span class="chip ${Game.population() >= d.needPop ? 'ok' : 'bad'}">😊 ${d.needPop} needed</span>`;
+        if (d.biz) extra += d.biz.tourism ? `<span class="chip">🧳 Tourism income</span>` : `<span class="chip">${d.biz.accepts.slice(0, 5).map(i => ITEMS[i].icon).join('')}</span>`;
+        if (d.happy) extra = `<span class="chip ok">😄 +${d.happy} happiness</span>`;
         h += `<button class="card tap ${why ? 'locked' : ''}" data-act="buy" data-type="${k}">
           ${max !== Infinity ? `<span class="owned">${owned}/${max}</span>` : ''}
           <div class="ic th"><img src="${this.thumb(k)}" alt=""></div>
@@ -694,11 +718,11 @@ const UI = {
       h += `<div class="section-title">📖 Recipes</div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">`;
       RECIPES[b.type].forEach((r, i) => {
         const lock = r.level > Game.s.level;
-        const can = !lock && Game.hasItems(r.in);
+        const can = !lock && Game.hasItems(r.in) && (!r.coins || Game.s.coins >= r.coins);
         h += `<div class="card recipe ${lock ? 'locked' : ''}">
           <div class="ic">${ITEMS[r.out].icon}</div>
           <div class="body"><div class="row between"><span class="nm">${ITEMS[r.out].name}${r.qty > 1 ? ' ×' + r.qty : ''}</span><span class="muted">⏱ ${fmtTime(r.time)}</span></div>
-          <div class="ins">${this.ingredientChips(r.in)}</div></div>
+          <div class="ins">${this.ingredientChips(r.in)}${r.coins ? `<span class="chip ${Game.s.coins >= r.coins ? 'ok' : 'bad'}">${COIN}${r.coins}</span>` : ''}${r.out === 'gem' ? '<span class="chip ok">→ 💎 gems</span>' : ''}</div></div>
           ${lock ? `<span class="chip" style="flex:none">🔒 Lv ${r.level}</span>` : `<button class="btn btn-sm ${can ? 'btn-green' : 'btn-grey'}" data-act="make" data-r="${i}">Make</button>`}
         </div>`;
       });
@@ -798,7 +822,7 @@ const UI = {
       let h = '';
       Game.s.quests.active.forEach((q, i) => {
         const done = q.p >= q.n;
-        const icon = q.item && ITEMS[q.item] ? ITEMS[q.item].icon : q.item && BUILDINGS[q.item] ? '🏗️' : { orders: '📋', level: '⭐', expand: '🗺️', clear: '🪓', rent: '💰', build: '🏗️' }[q.t] || '🎯';
+        const icon = q.item && ITEMS[q.item] ? ITEMS[q.item].icon : q.item && BUILDINGS[q.item] ? '🏗️' : { orders: '📋', level: '⭐', expand: '🗺️', clear: '🪓', rent: '💰', build: '🏗️', tax: '🏛️', stock: '📦', thup: '🏛️', policy: '📜' }[q.t] || '🎯';
         const rw = Object.keys(q.r).filter(k => q.r[k]).map(k => k === 'coins' ? `<span class="chip">${COIN}${q.r[k]}</span>` : k === 'xp' ? `<span class="chip">⭐${q.r[k]}</span>` : k === 'gems' ? `<span class="chip">💎${q.r[k]}</span>` : `<span class="chip">${ITEMS[k].icon}${q.r[k]}</span>`).join('');
         h += `<div class="card quest ${done ? 'done' : ''}"><div class="ic">${icon}</div><div class="body">
           <div class="nm">${esc(q.text)}</div><div class="tip">${esc(q.tip || '')}</div>
@@ -831,10 +855,12 @@ const UI = {
     this.openSheet('⚙️', 'Settings', () => `
       <div class="setting"><span>🔊 Sound effects</span><button class="toggle ${s.sound ? 'on' : ''}" data-act="toggleSound"></button></div>
       <div class="setting"><span>🎵 Music</span><button class="toggle ${s.music ? 'on' : ''}" data-act="toggleMusic"></button></div>
+      <div class="setting"><span>🌙 Day & night cycle</span><button class="toggle ${s.daynight ? 'on' : ''}" data-act="toggleDayNight"></button></div>
+      <div class="setting"><span>🌧️ Weather (rain helps crops)</span><button class="toggle ${s.weather ? 'on' : ''}" data-act="toggleWeather"></button></div>
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v1.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v2.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {
@@ -919,6 +945,13 @@ const UI = {
       🏫 <b>Community buildings:</b> raise your population limit.<br>
       📦 <b>Barn:</b> stores everything. Upgrade it with 🧱🔩🎨 materials.<br>
       🗺️ <b>Expand:</b> tap forest signs to unlock more land.<br>
+      🏛️ <b>Town Hall:</b> your Mayor's home & office. Collect taxes, upgrade it through 5 stages, enact policies and dress up your Mayor.<br>
+      🏪 <b>Businesses:</b> stock shelves with goods from your barn — shops sell them over time, even while you're away.<br>
+      😄 <b>Happiness:</b> decorations, services and shops make residents happy, which boosts rent, taxes and shop income.<br>
+      ⛏️ <b>Mine:</b> digs up bricks, bolts, paint — and even gems.<br>
+      🌧️ <b>Weather:</b> rain showers make growing crops ripen faster. Day turns to night every 12 minutes.<br>
+      🎩 <b>Mayor:</b> tap your Mayor near the Town Hall for a gift every 20 minutes.<br>
+      🏆 <b>Achievements:</b> reach milestones for coins and gems.<br>
       ✋ <b>Move:</b> press and hold a building, or use Edit mode.<br>
       🔍 <b>Camera:</b> drag to pan, pinch to zoom.</div>
       <div class="actions"><button class="btn btn-green" data-act="closeModal">Got it!</button></div>`);

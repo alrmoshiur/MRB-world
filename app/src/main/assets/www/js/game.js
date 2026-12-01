@@ -68,6 +68,7 @@ const Game = {
     // orders
     for (let k = 0; k < this.orderSlots(); k++) s.orders.push(this.makeOrder());
     // quests
+    this.migrate();
     this.fillQuests();
   },
 
@@ -78,6 +79,7 @@ const Game = {
     if (d.cat === 'factory') { b.queue = []; b.done = []; b.slots = 2; }
     if (d.animal) b.animals = [{ end: 0, fed: false }, { end: 0, fed: false }, { end: 0, fed: false }];
     if (d.cat === 'house') b.rentAt = now() + RENT_TIME * 1000;
+    if (d.biz) { b.stock = []; b.reg = 0; b.last = now(); }
     return b;
   },
 
@@ -115,6 +117,7 @@ const Game = {
       this.s = s;
       s.settings = s.settings || { sound: true, music: true };
       s.boughtCount = s.boughtCount || {};
+      this.migrate();
       this.dirtyGrid = true;
       this.rebuildGrid();
       while (s.orders.length < this.orderSlots()) s.orders.push(this.makeOrder());
@@ -182,7 +185,7 @@ const Game = {
   hasItems(req) { for (const k in req) if (this.count(k) < req[k]) return false; return true; },
   takeItems(req) { for (const k in req) this.addItem(k, -req[k]); },
 
-  addCoins(n) { this.s.coins += n; Events.emit('hud'); },
+  addCoins(n) { this.s.coins += n; if (n > 0) this.s.stats.earned = (this.s.stats.earned || 0) + n; Events.emit('hud'); },
   addGems(n) { this.s.gems += n; Events.emit('hud'); },
   spendCoins(n) {
     if (this.s.coins < n) { Events.emit('toast', { text: 'Not enough coins!', icon: '💰', bad: true }); return false; }
@@ -195,6 +198,7 @@ const Game = {
   addXP(n) {
     if (!n) return;
     const s = this.s;
+    if (this.hasPolicy('festival') && n > 0) n = Math.round(n * 1.1);
     s.xp += n;
     while (s.level < MAX_LEVEL && s.xp >= xpForLevel(s.level)) {
       s.xp -= xpForLevel(s.level);
@@ -231,7 +235,11 @@ const Game = {
   },
   popCap() {
     let c = 0;
-    for (const b of this.s.buildings) { const d = BUILDINGS[b.type]; if (d.cap && !b.cons) c += d.cap; }
+    for (const b of this.s.buildings) {
+      const d = BUILDINGS[b.type];
+      if (b.type === 'townhall') c += TOWNHALL[this.s.th.lv - 1].cap;
+      else if (d.cap && !b.cons) c += d.cap;
+    }
     return c;
   },
   ownedCount(type) { return this.s.buildings.filter(b => b.type === type).length; },
@@ -246,7 +254,7 @@ const Game = {
   maxOwned(type) {
     const d = BUILDINGS[type];
     if (type === 'field') return 8 + this.s.level * 3;
-    if (d.cat === 'factory' || d.cat === 'community') return 1;
+    if (d.cat === 'factory' || d.cat === 'community' || d.cat === 'business') return 1;
     if (d.animal) return 1 + Math.floor(this.s.level / 6);
     return Infinity;
   },
@@ -277,6 +285,7 @@ const Game = {
     else this.addXP(d.xp || 0);
     this.s.buildings.push(b);
     this.s.boughtCount[type] = (this.s.boughtCount[type] || 0) + 1;
+    if (d.cat !== 'road') this.s.stats.built = (this.s.stats.built || 0) + 1;
     this.dirtyGrid = true;
     this.progress('build', type, 1);
     Events.emit('placed', b);
@@ -336,7 +345,7 @@ const Game = {
     const c = CROPS[crop];
     if (c.level > this.s.level) return false;
     if (c.cost && !this.spendCoins(c.cost)) return false;
-    b.crop = crop; b.end = now() + c.time * 1000; b.planted = now();
+    b.crop = crop; b.end = now() + c.time * 1000 * this.cropMult(); b.planted = now();
     this.progress('plant', crop, 1);
     return true;
   },
@@ -367,7 +376,7 @@ const Game = {
     while (q.length && q[0].end && q[0].end <= t) {
       const done = q.shift();
       b.done.push(done.r);
-      if (q.length) { const r = RECIPES[b.type][q[0].r]; q[0].end = done.end + r.time * 1000; }
+      if (q.length) { const r = RECIPES[b.type][q[0].r]; q[0].end = done.end + r.time * 1000 * this.factoryMult(); }
     }
   },
   queueRecipe(b, ri) {
@@ -375,9 +384,10 @@ const Game = {
     if (r.level > this.s.level) return 'locked';
     if (b.queue.length >= b.slots) return 'full';
     if (!this.hasItems(r.in)) return 'missing';
+    if (r.coins && !this.spendCoins(r.coins)) return 'coins';
     this.takeItems(r.in);
     const item = { r: ri, end: 0 };
-    if (!b.queue.length) item.end = now() + r.time * 1000;
+    if (!b.queue.length) item.end = now() + r.time * 1000 * this.factoryMult();
     b.queue.push(item);
     return 'ok';
   },
@@ -387,9 +397,9 @@ const Game = {
     const items = {};
     while (b.done.length) {
       const r = RECIPES[b.type][b.done[0]];
-      if (this.barnFree() < r.qty) { Events.emit('barnfull'); break; }
+      if (r.out !== 'gem' && this.barnFree() < r.qty) { Events.emit('barnfull'); break; }
       b.done.shift();
-      this.addItem(r.out, r.qty);
+      if (r.out === 'gem') this.addGems(r.qty); else this.addItem(r.out, r.qty);
       items[r.out] = (items[r.out] || 0) + r.qty;
       this.s.stats.produced += r.qty;
       this.addXP(ITEMS[r.out].xp * r.qty);
@@ -467,7 +477,7 @@ const Game = {
 
   /* ---------------- houses ---------------- */
   rentReady(b) { return b.cons === undefined && BUILDINGS[b.type].pop && now() >= b.rentAt; },
-  rentAmount(b) { return BUILDINGS[b.type].pop * 3; },
+  rentAmount(b) { return Math.round(BUILDINGS[b.type].pop * 3 * this.happyMult() * (this.hasPolicy('housing') ? 1.3 : 1)); },
   collectRent(b) {
     if (!this.rentReady(b)) return false;
     const d = BUILDINGS[b.type];
@@ -553,7 +563,7 @@ const Game = {
     for (const c in CROPS) if (CROPS[c].level <= lv) set.add(c);
     for (const b of this.s.buildings) {
       const d = BUILDINGS[b.type];
-      if (d.cat === 'factory') for (const r of RECIPES[b.type]) if (r.level <= lv && r.out.indexOf('Feed') < 0) set.add(r.out);
+      if (d.cat === 'factory') for (const r of RECIPES[b.type]) if (r.level <= lv && ['good', 'animal', 'crop'].includes(ITEMS[r.out].kind)) set.add(r.out);
       if (d.animal) set.add(ANIMALS[d.animal].product);
     }
     return [...set];
@@ -585,7 +595,7 @@ const Game = {
     if (o.wait > now()) return false;
     if (!this.hasItems(o.items)) return false;
     this.takeItems(o.items);
-    const r = { coins: o.coins, xp: o.xp };
+    const r = { coins: Math.round(o.coins * (this.hasPolicy('export') ? 1.2 : 1)), xp: o.xp };
     if (Math.random() < 0.3) r[MATERIALS[Math.floor(Math.random() * 3)]] = 1;
     if (Math.random() < 0.06) r.gems = 1;
     const ob = this.s.buildings.find(b => b.type === 'orders');
@@ -661,6 +671,10 @@ const Game = {
   /* ---------------- tick ---------------- */
   update() {
     const t = now();
-    for (const b of this.s.buildings) if (b.queue) this.factoryTick(b, t);
+    for (const b of this.s.buildings) {
+      if (b.queue) this.factoryTick(b, t);
+      else if (b.stock) this.bizTick(b, t);
+    }
+    this.treasuryTick(t);
   },
 };

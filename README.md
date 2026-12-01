@@ -2,7 +2,20 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v1.0.0.apk`](dist/MRB-World-v1.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v2.0.0.apk`](dist/MRB-World-v2.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 2.0
+
+- **Town Hall, the Mayor's home & office:** five upgrade stages (Village Hall, Town Hall, Grand Town Hall, City Hall, Capitol Palace), each with new art and a bigger population limit, treasury and tax rate. Collect taxes from the treasury.
+- **Policies:** Farm Subsidies, Industrial Push, Shop Local, Export Deals, Housing Boom, Tax Reform, Green City and Town Festival. Town Hall upgrades unlock more policy slots.
+- **Your Mayor** walks around the Town Hall. Customize skin, suit and hat (Crown at Capitol level), and tap the Mayor for a gift every 20 minutes.
+- **Happiness:** decorations, services and shops raise happiness, which boosts rent, taxes and shop income.
+- **Businesses:** Café, Grocery, Boutique, Restaurant, Grand Hotel, Spa and Toy Store. Stock their shelves from your barn and they keep selling while you're away.
+- **More production:** Mine (materials and gems), Grill House, Soap Works, Toy Factory, Pig Farm and Bee Garden, plus new crops (sunflower, chili) and 15 new products.
+- **More buildings:** Log Cabin, Townhouse, Modern Home, Mansion and Skyscraper; Library, Museum, Stadium and University; Flag Pole, Cherry Blossom, Playground, Palm Tree, Ice Cream Cart and Clock Tower.
+- **Living world:** day/night cycle with glowing windows and street lamps, rain showers that speed up crops, rainbows, cars on roads, sailboats, birds and butterflies.
+- **Achievements:** 11 achievements with three tiers each, rewarding coins and gems.
+- **Upgraded graphics:** gradient-lit walls, ambient shading, shallow-water shores, new art for every building.
 
 ## Features
 
@@ -26,12 +39,14 @@ A cozy town-building and farming game for Android. Grow crops, raise animals, ru
 
 ```
 app/src/main/assets/www/   The game (HTML5 canvas + JS, no external dependencies)
-  js/data.js               Items, crops, recipes, buildings, quests, balance
+  js/data.js, data2.js     Items, crops, recipes, buildings, Town Hall, policies, achievements
   js/game.js               Game state and rules, save/load
-  js/sprites.js            Procedural isometric art (all art is drawn in code)
+  js/systems.js            Town Hall, treasury, policies, happiness, businesses, achievements
+  js/sprites.js, sprites2.js  Procedural isometric art (all art is drawn in code)
   js/render.js             Camera, terrain, depth-sorted drawing, effects
+  js/world.js              Day/night, weather, traffic, boats, birds, the Mayor
   js/input.js              Touch/mouse: tap, drag-harvest, pan, pinch
-  js/ui.js                 HUD, shop, panels, popovers, placement
+  js/ui.js, ui2.js         HUD, shop, panels, Mayor's Office, businesses, achievements
   js/audio.js              WebAudio sound effects and music
 app/src/main/java/...      Android WebView host (saves, haptics, immersive mode)
 ```

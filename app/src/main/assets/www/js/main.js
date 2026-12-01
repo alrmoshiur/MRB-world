@@ -9,6 +9,7 @@ const MRB = {
     const isNew = !Game.load();
     if (isNew) Game.newState();
     Render.init(canvas);
+    World.init();
     Input.init(canvas);
     UI.init();
     Render.syncCitizens();
