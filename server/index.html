@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MRB World Live</title>
+<style>
+  :root { --bg: #f4f7fb; --card: #fff; --ink: #1f2a37; --soft: #6b7785; --line: #e3e8ef; --acc: #2f80ed; --ok: #2e9b4f; --bad: #d64545; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #10151c; --card: #18202a; --ink: #e8edf3; --soft: #93a0ae; --line: #2a3542; --acc: #5ea2ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 16px 8px; max-width: 1100px; margin: auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  h1 { margin: 0; font-size: 24px; }
+  .live { font-size: 13px; color: var(--soft); }
+  .live b { color: var(--ok); }
+  main { max-width: 1100px; margin: auto; padding: 0 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  form.card { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 14px; }
+  form label { flex: 1 1 240px; }
+  label { font-size: 12px; color: var(--soft); display: grid; gap: 4px; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 100%; }
+  button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 0; background: var(--acc); color: #fff; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--soft); }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--soft); }
+  tr.p { cursor: pointer; }
+  tr.p:hover { background: var(--bg); }
+  .dead { color: var(--soft); }
+  .tbl { max-height: 560px; overflow: auto; }
+  .news div { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .news small { color: var(--soft); display: block; font-size: 11px; }
+  .err { color: var(--bad); font-size: 13px; width: 100%; }
+  dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); width: min(560px, 94vw); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; font-size: 14px; }
+  .kv span { color: var(--soft); }
+  a.pl { color: var(--acc); cursor: pointer; text-decoration: none; margin-right: 6px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<header><h1>🏘️ <span id="town">MRB World</span> <small id="date" style="font-size:14px;color:var(--soft)"></small></h1><div class="live" id="live">Enter a Town ID</div></header>
+<main>
+  <form class="card" id="cfg">
+    <label>Town ID (Settings › Cloud database in the game)<input id="tid" placeholder="town-xxxxxxxxxxxx" required></label>
+    <button>Open town</button>
+    <div class="err" id="err"></div>
+  </form>
+  <div id="app" class="hide">
+    <div class="stats" id="stats"></div>
+    <div class="cols">
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:8px"><input id="q" placeholder="Search citizens…">
+          <select id="f" style="width:auto"><option value="alive">Living</option><option value="dead">Deceased</option><option value="all">Everyone</option></select>
+          <select id="s" style="width:auto"><option value="age">Oldest</option><option value="young">Youngest</option><option value="name">Name</option><option value="balance">Richest</option></select></div>
+        <div class="tbl"><table><thead><tr><th>Name</th><th>Age</th><th>Job</th><th>Balance</th><th>Home</th></tr></thead><tbody id="rows"></tbody></table></div>
+      </div>
+      <div class="card news"><b>📰 Town news</b><div id="news"></div></div>
+    </div>
+  </div>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const API = 'api.php';
+let town = new URLSearchParams(location.search).get('town') || '';
+try { town = town || localStorage.getItem('mrbTown') || ''; } catch (e) {}
+$('tid').value = town;
+
+async function api(action, params = {}) {
+  const qs = new URLSearchParams({ action, id: town, ...params });
+  const r = await fetch(`${API}?${qs}`);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Server error');
+  return j;
+}
+async function refresh() {
+  try {
+    const [t, c, n] = await Promise.all([api('town'), api('citizens', { filter: $('f').value, sort: $('s').value, q: $('q').value, limit: 2000 }), api('news', { limit: 80 })]);
+    $('err').textContent = ''; $('app').classList.remove('hide');
+    const m = t.town.meta || {};
+    $('town').textContent = t.town.name; $('date').textContent = t.town.game_date || '';
+    const st = [['👥', m.population, 'Living citizens'], ['👨', m.men, 'Men'], ['👩', m.women, 'Women'], ['🧒', m.children, 'Children'], ['👴', m.seniors, 'Seniors'],
+      ['💍', m.couples, 'Couples'], ['💼', m.employed, 'Employed'], ['🏚️', m.homeless, 'Homeless'], ['⚰️', m.deceased, 'Deceased'],
+      ['💰', (m.wealth || 0).toLocaleString(), 'Citizens’ savings'], ['🏛️', (m.taxPerMin || 0) + '/min', 'Tax income'], ['😄', (m.happiness || 0) + '%', 'Happiness'],
+      ['👶', m.stats ? m.stats.births : 0, 'Births'], ['💒', m.stats ? m.stats.marriages : 0, 'Marriages']];
+    $('stats').innerHTML = st.map(([i, v, n]) => `<div class="card stat">${i}<b>${v ?? 0}</b><span>${n}</span></div>`).join('');
+    $('rows').innerHTML = c.citizens.map(p => `<tr class="p ${+p.alive ? '' : 'dead'}" data-id="${p.id}"><td>${p.gender === 'male' ? '♂' : '♀'} ${esc(p.first + ' ' + p.last)}</td><td>${p.age}</td><td>${esc(p.job || '—')}</td><td>${(+p.balance).toLocaleString()}</td><td>${esc(p.home || '—')}</td></tr>`).join('');
+    $('news').innerHTML = n.news.map(x => `<div><small>${esc(x.date)}</small>${esc(x.text)}</div>`).join('');
+    $('live').innerHTML = `<b>● Live from MySQL</b> · updated ${esc(t.town.updated_at)} UTC`;
+  } catch (e) { $('err').textContent = e.message; $('live').textContent = 'Error'; }
+}
+async function person(cid) {
+  try {
+    const { citizen: c } = await api('citizen', { cid });
+    const rel = c.relatives || {};
+    const link = id => id && rel[id] ? `<a class="pl" data-id="${id}">${esc(rel[id].name)}</a>` : '—';
+    $('dlg').innerHTML = `<h2 style="margin:0 0 4px">${esc(c.first_name + ' ' + c.last_name)}</h2>
+      <p style="margin:0 0 12px;color:var(--soft)">${c.gender} · ${+c.alive ? c.age + ' years old' : 'died ' + esc(c.died_label) + ' aged ' + c.age} · born ${esc(c.born_label)}</p>
+      <div class="kv"><span>Spouse</span><div>${link(c.spouse_id)}</div><span>Father</span><div>${link(c.father_id)}</div><span>Mother</span><div>${link(c.mother_id)}</div>
+      <span>Children</span><div>${(c.children || []).map(link).join(' ') || '—'}</div><span>Job</span><div>${esc(c.job || '—')}</div><span>Education</span><div>${esc(c.education)}</div>
+      <span>Bank account</span><div>${esc(c.account_no)}</div><span>Balance</span><div>${(+c.balance).toLocaleString()} coins</div><span>Earned</span><div>${(+c.earned).toLocaleString()}</div>
+      <span>Taxes paid</span><div>${(+c.tax_paid).toLocaleString()}</div><span>Home</span><div>${esc(c.home || '—')}</div></div>
+      ${c.story && c.story.length ? `<h3>Life story</h3>${c.story.slice().reverse().map(e => `<div style="font-size:13px;padding:3px 0">• ${esc(e[1])}</div>`).join('')}` : ''}
+      <p style="text-align:right"><button onclick="dlg.close()">Close</button></p>`;
+    if (!$('dlg').open) $('dlg').showModal();
+  } catch (e) { alert(e.message); }
+}
+$('cfg').addEventListener('submit', e => { e.preventDefault(); town = $('tid').value.trim(); try { localStorage.setItem('mrbTown', town); } catch (err) {} refresh(); });
+$('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) person(tr.dataset.id); });
+$('dlg').addEventListener('click', e => { const a = e.target.closest('a[data-id]'); if (a) person(a.dataset.id); });
+let qt; $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(refresh, 300); });
+$('f').addEventListener('change', refresh); $('s').addEventListener('change', refresh);
+if (town) refresh();
+setInterval(() => { if (town && !$('dlg').open) refresh(); }, 15000);
+</script>
+</body>
+</html>

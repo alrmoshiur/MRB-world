@@ -21,7 +21,7 @@ const MRB = {
       if (ok) { Life.ready = true; Life.buildIndex(); }
       else if (Cloud.enabled()) {
         note.textContent = 'Loading citizens from the cloud…';
-        try { const c = Cloud.cfg(); await Cloud.restore(c.url, c.apiKey, c.townId); } catch (e) { console.error(e); }
+        try { const c = Cloud.cfg(); await Cloud.restore({ provider: c.provider, server: c.server, token: c.token, url: c.url, apiKey: c.apiKey, townId: c.townId }); } catch (e) { console.error(e); }
       }
       if (!Life.ready) { Game.s.life = null; this.founded = Life.init(); }
     } else {

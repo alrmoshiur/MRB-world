@@ -93,15 +93,129 @@ const DB = {
   },
 };
 
-/* ======================= Cloud (Firebase Realtime Database) ======================= */
+/* ======================= Cloud sync =======================
+   provider 'server'   → your own MRB World API (PHP + MySQL, see /server)
+   provider 'firebase' → Firebase Realtime Database over REST                */
 const Cloud = {
-  status: 'off', lastError: '', busy: false, lastFull: 0, lastState: 0, sentNews: 0,
+  status: 'off', lastError: '', busy: false, lastFull: 0, lastState: 0, sentNews: 0, sentLedger: 0,
 
-  cfg() { return Game.s.cloud || (Game.s.cloud = { url: '', apiKey: '', townId: '', enabled: false }); },
-  enabled() { const c = this.cfg(); return c.enabled && !!c.url && !!c.townId; },
+  cfg() {
+    const c = Game.s.cloud || (Game.s.cloud = { url: '', apiKey: '', townId: '', enabled: false });
+    if (!c.provider) c.provider = c.url && /firebaseio|firebasedatabase/.test(c.url) ? 'firebase' : 'server';
+    return c;
+  },
+  enabled() {
+    const c = this.cfg();
+    if (!c.enabled) return false;
+    return c.provider === 'server' ? !!c.server : !!c.url && !!c.townId;
+  },
   newTownId() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = 'town-'; for (let i = 0; i < 10; i++) s += a[Math.floor(Math.random() * a.length)]; return s; },
   normUrl(u) { u = (u || '').trim().replace(/\/+$/, ''); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u; return u; },
+  apiUrl(u) { u = this.normUrl(u); if (u && !/\.php$/.test(u)) u += '/api.php'; return u; },
+  dashboardUrl() { const c = this.cfg(); return c.server && c.townId ? c.server.replace(/api\.php$/, '') + '?town=' + encodeURIComponent(c.townId) : ''; },
 
+  /* ---------- shared record format ---------- */
+  record(p) {
+    const b = p.home ? Life.bmap.get(p.home) : null;
+    return {
+      id: p.id, name: Life.name(p), first: p.fn, last: p.ln, gender: p.g === 'm' ? 'male' : 'female',
+      born: Life.dateStr(p.born), bornMonth: p.born, age: Life.age(p), alive: p.dead == null,
+      died: p.dead != null ? Life.dateStr(p.dead) : null,
+      father: p.father || null, mother: p.mother || null, spouse: p.spouse || null, children: p.kids.length ? p.kids : null,
+      job: Life.jobTitle(p), education: EDU_NAMES[p.edu], account: p.acct,
+      balance: Math.round(p.bal), earned: Math.round(p.earned), taxPaid: Math.round(p.tax), incomeLastYear: p.inc,
+      home: b ? `${BUILDINGS[b.type].name} #${b.id}` : null,
+      sim: { life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, mv: p.mv ?? null, ev: p.ev.slice(-15) },
+    };
+  },
+  coreState() {
+    const s = Object.assign({}, Game.s);
+    const c = s.cloud || {};
+    s.cloud = { provider: c.provider, url: c.url, server: c.server, townId: c.townId, enabled: true };
+    return JSON.stringify(s);
+  },
+  meta() {
+    const sm = Life.summary();
+    return {
+      town: Game.s.town || 'My Town', level: Game.s.level, date: Life.dateStr(Life.month()), month: Life.month(),
+      population: sm.pop, men: sm.men, women: sm.women, children: sm.kids, seniors: sm.seniors, couples: sm.couples,
+      employed: sm.employed, unemployed: sm.unemployed, homeless: sm.homeless, deceased: sm.dead,
+      wealth: Math.round(sm.wealth), taxPerMin: Math.round(Life.taxPerMin()), happiness: Game.happiness(),
+      townHall: Game.thInfo().name, stats: Game.s.life.stats, updatedAt: Date.now(),
+    };
+  },
+  properties() {
+    return Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house').map(b => ({
+      id: b.id, type: BUILDINGS[b.type].name, owner: b.owner ? Life.name(Life.get(b.owner)) : 'Town (rental)', ownerId: b.owner || null,
+      value: Math.round(b.value || 0), forSale: b.forSale || 0, residents: Life.residentsOf(b).length, capacity: Life.capacity(b),
+    }));
+  },
+  partyName(x) { return x === 'town' ? 'Town' : x === 'builders' ? 'Builders' : String(x).split(',').map(id => Life.name(Life.get(+id))).join(', '); },
+
+  async sync(force) {
+    if (!this.enabled() || this.busy || !Life.ready) return;
+    if (!navigator.onLine) { this.status = 'offline'; Events.emit('cloud'); return; }
+    this.busy = true;
+    try {
+      if (this.cfg().provider === 'server') await this.syncServer(force);
+      else await this.syncFirebase(force);
+      this.status = 'ok'; this.lastError = '';
+    } catch (e) {
+      this.status = 'error'; this.lastError = e.message || String(e);
+    } finally { this.busy = false; Events.emit('cloud'); }
+  },
+
+  /* ---------- MRB server (PHP + MySQL) ---------- */
+  async sreq(action, params = {}, body = null, auth = false) {
+    const c = this.cfg();
+    const qs = new URLSearchParams(Object.assign({ action }, c.townId ? { id: c.townId } : {}, params));
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    if (auth) headers['X-Town-Token'] = c.token || '';
+    let res;
+    try { res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined }); }
+    catch (e) { throw new Error('Cannot reach the server. Check the URL and internet connection.'); }
+    let j = null;
+    try { j = await res.json(); } catch (e) { /* not JSON */ }
+    if (!res.ok || !j || !j.ok) throw new Error((j && j.error) || `Server error ${res.status}`);
+    return j;
+  },
+  async syncServer(force) {
+    const c = this.cfg();
+    if (!c.townId || !c.token) {
+      const r = await this.sreq('register', {}, { name: Game.s.town || 'My Town' });
+      c.townId = r.town_id; c.token = r.token;
+      this.lastFull = 0; this.lastState = 0; this.sentNews = 0; this.sentLedger = 0;
+      Game.save();
+    }
+    const now = Date.now();
+    const full = force || now - this.lastFull > 180000;
+    const ids = full ? [...Life.people.keys()] : [...Life.cdirty];
+    Life.cdirty.clear();
+    const citizens = ids.map(id => Life.people.get(id)).filter(Boolean).map(p => this.record(p));
+    const first = { meta: this.meta() };
+    const news = [];
+    for (const n of Life.news) { if (n.id <= this.sentNews) break; news.push({ id: n.id, month: n.m, date: Life.dateStr(n.m), type: n.t, text: n.txt }); }
+    if (news.length) first.news = news;
+    const ledger = [];
+    for (const e of Life.ledger) { if (e.id <= this.sentLedger) break; ledger.push({ id: e.id, month: e.m, type: e.type, from: this.partyName(e.from), to: this.partyName(e.to), amount: e.amt, note: e.note }); }
+    if (ledger.length) first.ledger = ledger;
+    const withState = force || now - this.lastState > 60000;
+    if (withState) { first.state = this.coreState(); first.properties = this.properties(); }
+    let sent = 0;
+    for (let i = 0; i === 0 || i < citizens.length; i += 300) {
+      const body = i === 0 ? Object.assign(first, { citizens: citizens.slice(0, 300) }) : { citizens: citizens.slice(i, i + 300) };
+      await this.sreq('sync', {}, body, true);
+      sent += body.citizens.length;
+    }
+    if (Life.news[0]) this.sentNews = Life.news[0].id;
+    if (Life.ledger[0]) this.sentLedger = Life.ledger[0].id;
+    if (full) this.lastFull = now;
+    if (withState) this.lastState = now;
+    c.lastSync = now; c.lastCount = sent;
+  },
+
+  /* ---------- Firebase Realtime Database ---------- */
   async token() {
     const c = this.cfg();
     if (!c.apiKey) return null;
@@ -122,7 +236,6 @@ const Cloud = {
     c.idToken = j.idToken; c.refreshToken = j.refreshToken; c.tokenExp = Date.now() + (+j.expiresIn) * 1000;
     return c.idToken;
   },
-
   async req(path, method = 'GET', body) {
     const c = this.cfg();
     const tok = await this.token();
@@ -135,115 +248,74 @@ const Cloud = {
     }
     return res.json();
   },
-
-  record(p) {
-    const b = p.home ? Life.bmap.get(p.home) : null;
-    return {
-      name: Life.name(p), first: p.fn, last: p.ln, gender: p.g === 'm' ? 'male' : 'female',
-      born: Life.dateStr(p.born), bornMonth: p.born, age: Life.age(p), alive: p.dead == null,
-      died: p.dead != null ? Life.dateStr(p.dead) : null,
-      father: p.father || null, mother: p.mother || null, spouse: p.spouse || null, children: p.kids.length ? p.kids : null,
-      job: Life.jobTitle(p), education: EDU_NAMES[p.edu], account: p.acct,
-      balance: Math.round(p.bal), earned: Math.round(p.earned), taxPaid: Math.round(p.tax), incomeLastYear: p.inc,
-      home: b ? `${BUILDINGS[b.type].name} #${b.id}` : null,
-      sim: { life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, ev: p.ev.slice(-15) },
-    };
-  },
-  coreState() {
-    const s = Object.assign({}, Game.s);
-    s.cloud = { url: s.cloud.url, townId: s.cloud.townId, enabled: true };
-    return JSON.stringify(s);
-  },
-  meta() {
-    const sm = Life.summary();
-    return {
-      town: Game.s.town || 'My Town', level: Game.s.level, date: Life.dateStr(Life.month()), month: Life.month(),
-      population: sm.pop, men: sm.men, women: sm.women, children: sm.kids, seniors: sm.seniors, couples: sm.couples,
-      employed: sm.employed, unemployed: sm.unemployed, homeless: sm.homeless, deceased: sm.dead,
-      wealth: Math.round(sm.wealth), taxPerMin: Math.round(Life.taxPerMin()), happiness: Game.happiness(),
-      townHall: Game.thInfo().name, stats: Game.s.life.stats, updatedAt: Date.now(),
-    };
-  },
-
-  async sync(force) {
-    if (!this.enabled() || this.busy || !Life.ready) return;
-    if (!navigator.onLine) { this.status = 'offline'; return; }
-    this.busy = true;
+  async syncFirebase(force) {
     const c = this.cfg(), root = `towns/${c.townId}`;
-    try {
-      const upd = {};
-      upd[`${root}/meta`] = this.meta();
-      const now = Date.now();
-      const full = force || now - this.lastFull > 180000;
-      const ids = full ? [...Life.people.keys()] : [...Life.cdirty];
-      Life.cdirty.clear();
-      for (const id of ids) { const p = Life.people.get(id); if (p) upd[`${root}/citizens/${id}`] = this.record(p); }
-      for (const n of Life.news) { if (n.id <= this.sentNews) break; upd[`${root}/news/${n.id}`] = { date: Life.dateStr(n.m), type: n.t, text: n.txt }; }
-      if (force || now - this.lastState > 60000) {
-        upd[`${root}/state`] = this.coreState();
-        upd[`${root}/properties`] = Object.fromEntries(Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house').map(b => [b.id, {
-          type: BUILDINGS[b.type].name, owner: b.owner ? Life.name(Life.get(b.owner)) : 'Town (rental)', ownerId: b.owner || null,
-          value: Math.round(b.value || 0), forSale: b.forSale || 0, residents: Life.residentsOf(b).length, capacity: Life.capacity(b),
-        }]));
-      }
-      const keys = Object.keys(upd);
-      for (let i = 0; i < keys.length; i += 400) {
-        const part = {}; keys.slice(i, i + 400).forEach(k => { part[k] = upd[k]; });
-        await this.req('', 'PATCH', part);
-      }
-      if (Life.news[0]) this.sentNews = Life.news[0].id;
-      if (full) this.lastFull = now;
-      if (force || now - this.lastState > 60000) this.lastState = now;
-      c.lastSync = now; c.lastCount = keys.length;
-      this.status = 'ok'; this.lastError = '';
-    } catch (e) {
-      this.status = 'error'; this.lastError = e.message || String(e);
-    } finally { this.busy = false; Events.emit('cloud'); }
+    const upd = {};
+    upd[`${root}/meta`] = this.meta();
+    const now = Date.now();
+    const full = force || now - this.lastFull > 180000;
+    const ids = full ? [...Life.people.keys()] : [...Life.cdirty];
+    Life.cdirty.clear();
+    for (const id of ids) { const p = Life.people.get(id); if (p) upd[`${root}/citizens/${id}`] = this.record(p); }
+    for (const n of Life.news) { if (n.id <= this.sentNews) break; upd[`${root}/news/${n.id}`] = { date: Life.dateStr(n.m), type: n.t, text: n.txt }; }
+    const withState = force || now - this.lastState > 60000;
+    if (withState) {
+      upd[`${root}/state`] = this.coreState();
+      upd[`${root}/properties`] = Object.fromEntries(this.properties().map(x => [x.id, x]));
+    }
+    const keys = Object.keys(upd);
+    for (let i = 0; i < keys.length; i += 400) {
+      const part = {}; keys.slice(i, i + 400).forEach(k => { part[k] = upd[k]; });
+      await this.req('', 'PATCH', part);
+    }
+    if (Life.news[0]) this.sentNews = Life.news[0].id;
+    if (full) this.lastFull = now;
+    if (withState) this.lastState = now;
+    c.lastSync = now; c.lastCount = keys.length;
   },
 
-
-  async connect(url, apiKey, townId) {
+  /* ---------- connect / restore ---------- */
+  async connect(opts) {
     const c = this.cfg();
-    c.url = this.normUrl(url); c.apiKey = (apiKey || '').trim();
-    c.townId = (townId || '').trim() || c.townId || this.newTownId();
-    c.idToken = null; c.refreshToken = null; c.tokenExp = 0;
+    c.provider = opts.provider;
+    if (opts.provider === 'server') {
+      const url = this.apiUrl(opts.server);
+      if (url !== c.server) { c.townId = ''; c.token = ''; }
+      c.server = url;
+    } else {
+      c.url = this.normUrl(opts.url); c.apiKey = (opts.apiKey || '').trim();
+      c.townId = (opts.townId || '').trim() || (c.townId && c.townId.startsWith('town-') ? c.townId : this.newTownId());
+      c.idToken = null; c.refreshToken = null; c.tokenExp = 0;
+    }
     c.enabled = true;
-    this.lastFull = 0; this.lastState = 0; this.sentNews = 0;
+    this.lastFull = 0; this.lastState = 0; this.sentNews = 0; this.sentLedger = 0;
     await this.sync(true);
     Game.save();
     return this.status === 'ok';
   },
   disconnect() { const c = this.cfg(); c.enabled = false; this.status = 'off'; Game.save(); Events.emit('cloud'); },
 
-  /** Replace the local town with the copy stored in the cloud. */
-  async restore(url, apiKey, townId) {
+  /** Replace the local town with the copy stored online. */
+  async restore(opts) {
     const c = this.cfg();
-    c.url = this.normUrl(url); c.apiKey = (apiKey || '').trim(); c.townId = townId.trim();
-    c.idToken = null; c.refreshToken = null; c.tokenExp = 0;
-    const st = await this.req(`towns/${c.townId}/state`);
-    if (!st) throw new Error('No town with that ID was found in the database.');
-    const cits = await this.req(`towns/${c.townId}/citizens`);
-    const s = JSON.parse(st);
-    s.cloud = { url: c.url, apiKey: c.apiKey, townId: c.townId, enabled: true };
-    // rebuild citizen objects from the cloud records
-    const people = [];
-    const list = Array.isArray(cits) ? cits.map((v, i) => [i, v]).filter(x => x[1]) : Object.entries(cits || {});
-    for (const [id, r] of list) {
-      const sim = r.sim || {};
-      people.push({
-        id: +id, fn: r.first, ln: r.last, g: r.gender === 'male' ? 'm' : 'f', born: r.bornMonth,
-        life: (r.alive ? Math.max(r.age + 5, 60) : r.age) * 12 + 6, dead: r.alive ? null : r.bornMonth + r.age * 12,
-        father: r.father, mother: r.mother, spouse: r.spouse, widow: null, kids: r.children || [],
-        home: null, job: null, edu: EDU_NAMES.indexOf(r.education), sy: 0, uy: 0, bal: r.balance || 0, earned: r.earned || 0, tax: r.taxPaid || 0,
-        inc: r.incomeLastYear || 0, incY: 0, wantKids: 12, due: null, lastBirth: -99, marryAge: 240, look: [+id % 5, +id % 5, +id % 8], acct: r.account, ev: [], married: null,
-        homeName: r.home,
-      });
-      const p = people[people.length - 1];
-      Object.assign(p, { life: sim.life || p.life, dead: sim.dead !== undefined ? sim.dead : p.dead, wantKids: sim.wantKids || 12, due: sim.due ?? null, pregBy: sim.pregBy || null,
-        lastBirth: sim.lastBirth ?? -99, marryAge: sim.marryAge || 240, look: sim.look || p.look, sy: sim.sy || 0, uy: sim.uy || 0, edu: sim.edu ?? Math.max(0, p.edu),
-        widow: sim.widow || null, married: sim.married ?? null, ev: sim.ev || [], job: sim.job || null, simHome: sim.home || null });
+    let stateStr, list;
+    if (opts.provider === 'server') {
+      c.provider = 'server'; c.server = this.apiUrl(opts.server); c.townId = opts.townId.trim(); c.token = (opts.token || '').trim();
+      const j = await this.sreq('export', { id: c.townId }, null, true);
+      if (!j.state) throw new Error('This town has no saved game state yet.');
+      stateStr = j.state;
+      list = j.citizens.map(r => [r.id, r]);
+    } else {
+      c.provider = 'firebase'; c.url = this.normUrl(opts.url); c.apiKey = (opts.apiKey || '').trim(); c.townId = opts.townId.trim();
+      c.idToken = null; c.refreshToken = null; c.tokenExp = 0;
+      stateStr = await this.req(`towns/${c.townId}/state`);
+      if (!stateStr) throw new Error('No town with that ID was found in the database.');
+      const cits = await this.req(`towns/${c.townId}/citizens`);
+      list = Array.isArray(cits) ? cits.map((v, i) => [i, v]).filter(x => x[1]) : Object.entries(cits || {});
     }
-    // re-link homes by "Type #id"
+    const s = JSON.parse(stateStr);
+    s.cloud = Object.assign({}, c, { enabled: true });
+    const people = list.map(([id, r]) => this.fromRecord(+id, r));
     for (const p of people) {
       const m = /#(\d+)$/.exec(p.homeName || '');
       const hid = p.simHome || (m ? +m[1] : null);
@@ -257,5 +329,21 @@ const Cloud = {
     Game.save();
     await DB.saveLife(true);
     return people.length;
+  },
+  fromRecord(id, r) {
+    const sim = r.sim || {};
+    const children = Array.isArray(r.children) ? r.children : r.children ? Object.values(r.children) : [];
+    const ev = Array.isArray(sim.ev) ? sim.ev : sim.ev ? Object.values(sim.ev) : [];
+    return {
+      id, fn: r.first, ln: r.last, g: r.gender === 'male' ? 'm' : 'f', born: r.bornMonth,
+      life: sim.life || Math.max(r.age + 5, 60) * 12 + 6,
+      dead: sim.dead !== undefined && sim.dead !== null ? sim.dead : (r.alive ? null : r.bornMonth + r.age * 12),
+      father: r.father || null, mother: r.mother || null, spouse: r.spouse || null, widow: sim.widow || null, kids: children,
+      home: null, job: sim.job || null, edu: sim.edu ?? Math.max(0, EDU_NAMES.indexOf(r.education)), sy: sim.sy || 0, uy: sim.uy || 0,
+      bal: r.balance || 0, earned: r.earned || 0, tax: r.taxPaid || 0, inc: r.incomeLastYear || 0, incY: 0,
+      wantKids: sim.wantKids || 12, due: sim.due ?? null, pregBy: sim.pregBy || null, lastBirth: sim.lastBirth ?? -99, marryAge: sim.marryAge || 240,
+      look: sim.look || [id % 5, id % 5, id % 8], acct: r.account, ev, married: sim.married ?? null, mv: sim.mv ?? null,
+      homeName: r.home, simHome: sim.home || null,
+    };
   },
 };

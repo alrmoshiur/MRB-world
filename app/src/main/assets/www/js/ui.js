@@ -876,12 +876,12 @@ const UI = {
       <div class="setting"><span>🎵 Music</span><button class="toggle ${s.music ? 'on' : ''}" data-act="toggleMusic"></button></div>
       <div class="setting"><span>🌙 Day & night cycle</span><button class="toggle ${s.daynight ? 'on' : ''}" data-act="toggleDayNight"></button></div>
       <div class="setting"><span>🌧️ Weather (rain helps crops)</span><button class="toggle ${s.weather ? 'on' : ''}" data-act="toggleWeather"></button></div>
-      <div class="setting"><span>☁️ Cloud database</span><button class="btn btn-sm btn-green" data-act="openCloud">${Cloud.enabled() ? 'Live ●' : 'Set up'}</button></div>
+      <div class="setting"><span>☁️ Online database</span><button class="btn btn-sm btn-green" data-act="openCloud">${Cloud.enabled() ? 'Live ●' : 'Set up'}</button></div>
       <div class="setting"><span>📰 Citizen news pop-ups</span><button class="toggle ${s.lifeToasts !== false ? 'on' : ''}" data-act="toggleLifeToasts"></button></div>
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v3.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v3.1 · Your town saves automatically.</p>`);
   },
 
   openBank() {

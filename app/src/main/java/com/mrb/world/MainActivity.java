@@ -244,6 +244,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void openUrl(String url) {
+            if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
         public void haptic() {
             runOnUiThread(() -> {
                 if (webView != null) webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);

@@ -291,33 +291,59 @@ Object.assign(UI, {
 
   /* ================= cloud ================= */
   openCloud() {
-    this.openSheet('☁️', 'Cloud Database', () => {
+    this.openSheet('☁️', 'Online Database', () => {
       const c = Cloud.cfg();
+      const prov = this.cloudTab || c.provider || 'server';
       const st = Cloud.status;
-      const badge = !Cloud.enabled() ? '<span class="chip">Not connected</span>' : st === 'ok' ? '<span class="chip ok">● Live</span>' : st === 'error' ? '<span class="chip bad">Error</span>' : `<span class="chip">${st}</span>`;
-      return `<div class="card" style="text-align:left;align-items:stretch;gap:8px">
-        <div class="row between"><span class="nm">🔥 Firebase Realtime Database</span>${badge}</div>
-        <div class="muted" style="font-size:12px">Your town's citizens, homes, news and economy are saved live to your own online database. View it from anywhere with the Firebase console or the MRB World web dashboard.</div>
-        <label class="lbl">Database URL</label><input id="cl-url" class="text" placeholder="https://your-project-default-rtdb.firebaseio.com" value="${esc(c.url || '')}">
-        <label class="lbl">Web API key (for secure sign-in)</label><input id="cl-key" class="text" placeholder="AIza…" value="${esc(c.apiKey || '')}">
-        <label class="lbl">Town ID</label><input id="cl-town" class="text" placeholder="created automatically" value="${esc(c.townId || '')}">
-        ${c.lastSync ? `<div class="muted" style="font-size:12px">Last sync: ${new Date(c.lastSync).toLocaleTimeString()} · ${c.lastCount || 0} records</div>` : ''}
-        ${Cloud.lastError ? `<div class="chip bad" style="white-space:normal">${esc(Cloud.lastError)}</div>` : ''}
-        <div class="row wrap center" style="gap:8px;margin-top:4px">
-          <button class="btn btn-green btn-sm" data-act="cloudConnect">${Cloud.enabled() ? '🔄 Sync now' : '🔗 Connect & upload'}</button>
-          <button class="btn btn-sm" data-act="cloudRestore">⬇️ Load town from cloud</button>
-          ${Cloud.enabled() ? '<button class="btn btn-red btn-sm" data-act="cloudOff">Disconnect</button>' : ''}</div></div>
-        <div class="section-title">How to set it up (free)</div>
-        <div class="card" style="text-align:left;align-items:stretch"><ol class="steps">
-          <li>Go to <b>console.firebase.google.com</b> and create a project.</li>
-          <li>Build › <b>Realtime Database</b> › Create database.</li>
-          <li>Build › <b>Authentication</b> › Sign-in method › enable <b>Anonymous</b>.</li>
-          <li>Realtime Database › <b>Rules</b>, paste:<pre>{ "rules": { "towns": { "$town": {
+      const live = Cloud.enabled() && c.provider === prov;
+      const badge = !live ? '<span class="chip">Not connected</span>' : st === 'ok' ? '<span class="chip ok">● Live</span>' : st === 'error' ? '<span class="chip bad">Error</span>' : `<span class="chip">${st}</span>`;
+      let h = `<div class="fchips" style="margin-bottom:8px"><button class="chip ${prov === 'server' ? 'on' : ''}" data-act="cloudTab" data-k="server">🐬 MRB Server (MySQL)</button><button class="chip ${prov === 'firebase' ? 'on' : ''}" data-act="cloudTab" data-k="firebase">🔥 Firebase</button></div>`;
+      if (prov === 'server') {
+        h += `<div class="card" style="text-align:left;align-items:stretch;gap:8px">
+          <div class="row between"><span class="nm">🐬 Your MySQL database</span>${badge}</div>
+          <div class="muted" style="font-size:12px">Citizens, families, bank accounts, homes, news and the land ledger are stored live in your MySQL database through the MRB World server API on your website.</div>
+          <label class="lbl">Server address</label><input id="cl-server" class="text" placeholder="https://yourdomain.com/mrbworld" value="${esc((c.server || '').replace(/\/api\.php$/, ''))}">
+          ${c.townId && c.provider === 'server' ? `<label class="lbl">Town ID</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:14px;justify-content:center">${esc(c.townId)}</div>
+          <label class="lbl">Secret key (keep private — needed to load this town on another phone)</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:11px;word-break:break-all;justify-content:center">${esc(c.token || '')}</div>` : ''}
+          ${c.lastSync && c.provider === 'server' ? `<div class="muted" style="font-size:12px">Last sync: ${new Date(c.lastSync).toLocaleTimeString()} · ${c.lastCount || 0} citizen records</div>` : ''}
+          ${Cloud.lastError && c.provider === 'server' ? `<div class="chip bad" style="white-space:normal">${esc(Cloud.lastError)}</div>` : ''}
+          <div class="row wrap center" style="gap:8px;margin-top:4px">
+            <button class="btn btn-green btn-sm" data-act="cloudConnect">${live ? '🔄 Sync now' : '🔗 Connect & upload'}</button>
+            ${live && Cloud.dashboardUrl() ? `<button class="btn btn-sm" data-act="cloudDash">🌐 Web dashboard</button>` : ''}
+            ${live ? '<button class="btn btn-red btn-sm" data-act="cloudOff">Disconnect</button>' : ''}</div></div>
+          <div class="section-title">⬇️ Load a town from the server</div>
+          <div class="card" style="text-align:left;align-items:stretch;gap:8px">
+          <label class="lbl">Town ID</label><input id="cl-town" class="text" placeholder="town-…">
+          <label class="lbl">Secret key</label><input id="cl-token" class="text" placeholder="secret key">
+          <button class="btn btn-sm" data-act="cloudRestore" style="align-self:center">⬇️ Load town</button></div>
+          <div class="section-title">How it works</div>
+          <div class="card" style="text-align:left;align-items:stretch"><ol class="steps">
+            <li>Upload the <b>mrbworld</b> server folder to your website (e.g. <b>public_html/mrbworld</b>) with your <b>config.php</b>.</li>
+            <li>Type the folder address above (e.g. https://yourdomain.com/mrbworld) and tap <b>Connect</b>.</li>
+            <li>The server creates the tables automatically and gives this town an ID and secret key.</li>
+            <li>Open the web dashboard to watch your citizens live from any browser.</li></ol></div>`;
+      } else {
+        h += `<div class="card" style="text-align:left;align-items:stretch;gap:8px">
+          <div class="row between"><span class="nm">🔥 Firebase Realtime Database</span>${badge}</div>
+          <label class="lbl">Database URL</label><input id="cl-url" class="text" placeholder="https://your-project-default-rtdb.firebaseio.com" value="${esc(c.url || '')}">
+          <label class="lbl">Web API key (for secure sign-in)</label><input id="cl-key" class="text" placeholder="AIza…" value="${esc(c.apiKey || '')}">
+          <label class="lbl">Town ID</label><input id="cl-town" class="text" placeholder="created automatically" value="${esc(c.provider === 'firebase' ? c.townId || '' : '')}">
+          ${Cloud.lastError && c.provider === 'firebase' ? `<div class="chip bad" style="white-space:normal">${esc(Cloud.lastError)}</div>` : ''}
+          <div class="row wrap center" style="gap:8px;margin-top:4px">
+            <button class="btn btn-green btn-sm" data-act="cloudConnect">${live ? '🔄 Sync now' : '🔗 Connect & upload'}</button>
+            <button class="btn btn-sm" data-act="cloudRestore">⬇️ Load town</button>
+            ${live ? '<button class="btn btn-red btn-sm" data-act="cloudOff">Disconnect</button>' : ''}</div></div>
+          <div class="section-title">Setup (free)</div>
+          <div class="card" style="text-align:left;align-items:stretch"><ol class="steps">
+            <li>console.firebase.google.com › create a project › <b>Realtime Database</b>.</li>
+            <li>Authentication › Sign-in method › enable <b>Anonymous</b>.</li>
+            <li>Database Rules:<pre>{ "rules": { "towns": { "$town": {
   ".read": "auth != null",
   ".write": "auth != null" } } } }</pre></li>
-          <li>Copy the <b>database URL</b> and, from Project settings, the <b>Web API key</b> into the fields above, then tap Connect.</li>
-          <li>Keep your <b>Town ID</b> safe: use it to load the same town on another phone.</li></ol></div>`;
-    }, { sig: () => `${Cloud.status}|${Cloud.cfg().lastSync}` });
+            <li>Paste the database URL and Web API key above, then Connect.</li></ol></div>`;
+      }
+      return h;
+    }, { sig: () => `${Cloud.status}|${Cloud.cfg().lastSync}|${this.cloudTab}` });
   },
 
   /* ================= zoning ================= */
@@ -363,21 +389,42 @@ Object.assign(UI.acts, {
   zoneTool() { Audio2.play('click'); UI.enterZone(); },
   zoneToggle() { UI.zoneErase = !UI.zoneErase; UI.updateZoneBar(); Audio2.play('click'); },
   openCloud() { UI.openCloud(); },
+  cloudTab(d) { UI.cloudTab = d.k; UI.renderPanel(false); Audio2.play('click'); },
+  cloudDash() { const u = Cloud.dashboardUrl(); if (!u) return; if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(u); else window.open(u, '_blank'); },
   async cloudConnect() {
-    const url = $('#cl-url').value, key = $('#cl-key').value, town = $('#cl-town').value;
-    if (!url.trim()) { UI.toast('Enter your Firebase database URL', '☁️', true); return; }
-    UI.toast('Connecting to the cloud…', '☁️');
-    const ok = await Cloud.connect(url, key, town);
-    UI.toast(ok ? 'Town is live in the cloud!' : 'Cloud error: ' + Cloud.lastError, ok ? '✅' : '⚠️', !ok);
+    const prov = UI.cloudTab || Cloud.cfg().provider || 'server';
+    let opts;
+    if (prov === 'server') {
+      const server = $('#cl-server').value.trim();
+      if (!server) { UI.toast('Enter your server address', '🐬', true); return; }
+      opts = { provider: 'server', server };
+    } else {
+      const url = $('#cl-url').value.trim();
+      if (!url) { UI.toast('Enter your Firebase database URL', '🔥', true); return; }
+      opts = { provider: 'firebase', url, apiKey: $('#cl-key').value, townId: $('#cl-town').value };
+    }
+    UI.toast('Connecting to the database…', '☁️');
+    const ok = await Cloud.connect(opts);
+    UI.toast(ok ? 'Your town is live in the database!' : 'Database error: ' + Cloud.lastError, ok ? '✅' : '⚠️', !ok);
     UI.renderPanel(false);
   },
   cloudRestore() {
-    const url = $('#cl-url').value, key = $('#cl-key').value, town = $('#cl-town').value;
-    if (!url.trim() || !town.trim()) { UI.toast('Enter the database URL and the Town ID to load', '☁️', true); return; }
-    UI.confirm('Load town from cloud?', 'Your current town on this phone will be replaced by the cloud copy.', 'Load', async () => {
+    const prov = UI.cloudTab || Cloud.cfg().provider || 'server';
+    const town = ($('#cl-town') || {}).value || '';
+    let opts;
+    if (prov === 'server') {
+      const server = $('#cl-server').value.trim(), token = $('#cl-token').value.trim();
+      if (!server || !town.trim() || !token) { UI.toast('Enter the server address, Town ID and secret key', '🐬', true); return; }
+      opts = { provider: 'server', server, townId: town, token };
+    } else {
+      const url = $('#cl-url').value.trim();
+      if (!url || !town.trim()) { UI.toast('Enter the database URL and the Town ID to load', '☁️', true); return; }
+      opts = { provider: 'firebase', url, apiKey: $('#cl-key').value, townId: town };
+    }
+    UI.confirm('Load town?', 'Your current town on this phone will be replaced by the online copy.', 'Load', async () => {
       try {
-        const n = await Cloud.restore(url, key, town);
-        UI.toast(`Loaded ${n} citizens from the cloud`, '✅');
+        const n = await Cloud.restore(opts);
+        UI.toast(`Loaded ${n} citizens`, '✅');
         setTimeout(() => location.reload(), 800);
       } catch (e) { UI.toast(e.message, '⚠️', true); }
     });

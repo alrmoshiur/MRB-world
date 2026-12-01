@@ -2,7 +2,11 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v3.0.0.apk`](dist/MRB-World-v3.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v3.1.0.apk`](dist/MRB-World-v3.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 3.1: your own MySQL database
+
+The town can now sync live to your own **MySQL** database through a small PHP API (`server/`) that you host next to your website. See [`server/README.md`](server/README.md) to install it. In the game: Settings › Online database › **MRB Server (MySQL)**. Data is stored in tables for towns, citizens, news, properties and the ledger. The web dashboard at `https://yourdomain.com/mrbworld/?town=ID` reads directly from MySQL. Firebase is still available as an alternative.
 
 ## What's new in 3.0: living citizens
 
@@ -81,6 +85,7 @@ app/src/main/assets/www/   The game (HTML5 canvas + JS, no external dependencies
   js/audio.js              WebAudio sound effects and music
 app/src/main/java/...      Android WebView host (secure origin, saves, haptics, immersive mode)
 web/dashboard.html         Live web dashboard for a town in Firebase
+server/                    PHP + MySQL API and live dashboard (upload to your hosting)
 ```
 
 ## Running in a browser

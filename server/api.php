@@ -1,0 +1,277 @@
+<?php
+/**
+ * MRB World — town database API (PHP 8 + MySQL/MariaDB).
+ *
+ * Upload this folder to your web hosting (e.g. public_html/mrbworld/) together with
+ * config.php. The game app and the web dashboard talk to this file over HTTPS; the
+ * MySQL password never leaves the server.
+ *
+ *   GET  api.php?action=ping
+ *   POST api.php?action=register            {"name":"Town"}           -> {town_id, token}
+ *   POST api.php?action=sync      (X-Town-Token)  {meta,state,citizens,news,properties,ledger}
+ *   GET  api.php?action=town&id=TOWN
+ *   GET  api.php?action=citizens&id=TOWN[&q=&filter=alive|dead|all&sort=age|name|balance&limit=&offset=]
+ *   GET  api.php?action=citizen&id=TOWN&cid=N
+ *   GET  api.php?action=news&id=TOWN[&limit=]
+ *   GET  api.php?action=properties&id=TOWN
+ *   GET  api.php?action=ledger&id=TOWN[&limit=]
+ *   GET  api.php?action=export&id=TOWN   (X-Town-Token)  -> full town for restoring on another device
+ */
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Content-Type, X-Town-Token');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
+
+const SCHEMA_VERSION = 1;
+$CFG = require __DIR__ . '/config.php';
+
+function out($data, int $code = 200): void {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+function fail(string $msg, int $code = 400): void { out(['ok' => false, 'error' => $msg], $code); }
+
+function db(): PDO {
+    static $pdo = null;
+    global $CFG;
+    if ($pdo) return $pdo;
+    $hosts = is_array($CFG['db_host']) ? $CFG['db_host'] : [$CFG['db_host']];
+    $last = null;
+    foreach ($hosts as $h) {
+        try {
+            $pdo = new PDO("mysql:host={$h};port=" . ($CFG['db_port'] ?? 3306) . ";dbname={$CFG['db_name']};charset=utf8mb4",
+                $CFG['db_user'], $CFG['db_pass'], [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_TIMEOUT => 8,
+                ]);
+            return $pdo;
+        } catch (PDOException $e) { $last = $e; $pdo = null; }
+    }
+    fail('Database connection failed. Check config.php. (' . ($last ? $last->getCode() : '?') . ')', 500);
+}
+
+function install(): void {
+    $flag = __DIR__ . '/.installed_v' . SCHEMA_VERSION;
+    if (file_exists($flag)) return;
+    $pdo = db();
+    $sql = preg_replace('/^\s*--.*$/m', '', file_get_contents(__DIR__ . '/schema.sql'));
+    try {
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+            if (stripos($stmt, 'CREATE TABLE') === 0) $pdo->exec($stmt);
+        }
+    } catch (PDOException $e) {
+        fail('Could not create tables: ' . $e->getMessage(), 500);
+    }
+    @file_put_contents($flag, date('c'));
+}
+
+function body(): array {
+    $raw = file_get_contents('php://input') ?: '';
+    if (strlen($raw) > 24 * 1024 * 1024) fail('Request too large', 413);
+    $d = json_decode($raw, true);
+    if (!is_array($d)) fail('Invalid JSON body');
+    return $d;
+}
+function townId(): string {
+    $id = (string)($_GET['id'] ?? '');
+    if (!preg_match('/^[a-z0-9-]{6,24}$/', $id)) fail('Invalid town id');
+    return $id;
+}
+function requireToken(string $town): array {
+    $tok = $_SERVER['HTTP_X_TOWN_TOKEN'] ?? '';
+    $st = db()->prepare('SELECT * FROM mrb_towns WHERE id = ?');
+    $st->execute([$town]);
+    $row = $st->fetch();
+    if (!$row) fail('Town not found', 404);
+    if (!$tok || !hash_equals($row['token_hash'], hash('sha256', $tok))) fail('Invalid town key', 403);
+    return $row;
+}
+function s($v, int $max) { return $v === null ? null : mb_substr((string)$v, 0, $max); }
+function i($v) { return $v === null || $v === '' ? null : (int)round((float)$v); }
+
+install();
+$action = $_GET['action'] ?? 'ping';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+switch ($action) {
+
+case 'ping':
+    db();
+    out(['ok' => true, 'service' => 'MRB World API', 'schema' => SCHEMA_VERSION, 'time' => date('c')]);
+
+case 'register': {
+    if ($method !== 'POST') fail('POST required', 405);
+    $d = body();
+    $name = trim(s($d['name'] ?? 'My Town', 80) ?? 'My Town') ?: 'My Town';
+    $id = 'town-' . substr(bin2hex(random_bytes(8)), 0, 12);
+    $token = bin2hex(random_bytes(24));
+    $now = gmdate('Y-m-d H:i:s');
+    db()->prepare('INSERT INTO mrb_towns (id, name, token_hash, created_at, updated_at) VALUES (?,?,?,?,?)')
+        ->execute([$id, $name, hash('sha256', $token), $now, $now]);
+    out(['ok' => true, 'town_id' => $id, 'token' => $token]);
+}
+
+case 'sync': {
+    if ($method !== 'POST') fail('POST required', 405);
+    $town = townId();
+    requireToken($town);
+    $d = body();
+    $pdo = db();
+    $now = gmdate('Y-m-d H:i:s');
+    $pdo->beginTransaction();
+    try {
+        if (isset($d['meta']) && is_array($d['meta'])) {
+            $m = $d['meta'];
+            $pdo->prepare('UPDATE mrb_towns SET name=?, game_month=?, game_date=?, population=?, meta=?, updated_at=? WHERE id=?')
+                ->execute([s($m['town'] ?? 'My Town', 80), i($m['month'] ?? 0), s($m['date'] ?? '', 20), i($m['population'] ?? 0),
+                    json_encode($m, JSON_UNESCAPED_UNICODE), $now, $town]);
+        }
+        if (isset($d['state']) && is_string($d['state'])) {
+            $pdo->prepare('UPDATE mrb_towns SET state=? WHERE id=?')->execute([$d['state'], $town]);
+        }
+        $n = 0;
+        if (!empty($d['citizens']) && is_array($d['citizens'])) {
+            $st = $pdo->prepare('INSERT INTO mrb_citizens
+                (town_id,cid,first_name,last_name,gender,born_month,born_label,died_month,died_label,age,alive,father_id,mother_id,spouse_id,children,
+                 job,education,account_no,balance,earned,tax_paid,income_last_year,home,sim,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE first_name=VALUES(first_name),last_name=VALUES(last_name),gender=VALUES(gender),born_month=VALUES(born_month),
+                 born_label=VALUES(born_label),died_month=VALUES(died_month),died_label=VALUES(died_label),age=VALUES(age),alive=VALUES(alive),
+                 father_id=VALUES(father_id),mother_id=VALUES(mother_id),spouse_id=VALUES(spouse_id),children=VALUES(children),job=VALUES(job),
+                 education=VALUES(education),account_no=VALUES(account_no),balance=VALUES(balance),earned=VALUES(earned),tax_paid=VALUES(tax_paid),
+                 income_last_year=VALUES(income_last_year),home=VALUES(home),sim=VALUES(sim),updated_at=VALUES(updated_at)');
+            foreach ($d['citizens'] as $c) {
+                if (!is_array($c) || !isset($c['id'])) continue;
+                $st->execute([$town, i($c['id']), s($c['first'] ?? '', 40), s($c['last'] ?? '', 40), ($c['gender'] ?? '') === 'male' ? 'male' : 'female',
+                    i($c['bornMonth'] ?? 0), s($c['born'] ?? '', 20), isset($c['sim']['dead']) ? i($c['sim']['dead']) : null, s($c['died'] ?? null, 20),
+                    i($c['age'] ?? 0), !empty($c['alive']) ? 1 : 0, i($c['father'] ?? null), i($c['mother'] ?? null), i($c['spouse'] ?? null),
+                    json_encode($c['children'] ?? []), s($c['job'] ?? null, 40), s($c['education'] ?? '', 30), s($c['account'] ?? '', 24),
+                    i($c['balance'] ?? 0), i($c['earned'] ?? 0), i($c['taxPaid'] ?? 0), i($c['incomeLastYear'] ?? 0), s($c['home'] ?? null, 40),
+                    json_encode($c['sim'] ?? null, JSON_UNESCAPED_UNICODE), $now]);
+                $n++;
+            }
+        }
+        if (!empty($d['news']) && is_array($d['news'])) {
+            $st = $pdo->prepare('INSERT IGNORE INTO mrb_news (town_id,nid,game_month,date_label,type,text) VALUES (?,?,?,?,?,?)');
+            foreach ($d['news'] as $x) $st->execute([$town, i($x['id']), i($x['month'] ?? 0), s($x['date'] ?? '', 20), s($x['type'] ?? '', 16), s($x['text'] ?? '', 400)]);
+        }
+        if (isset($d['properties']) && is_array($d['properties'])) {
+            $pdo->prepare('DELETE FROM mrb_properties WHERE town_id=?')->execute([$town]);
+            $st = $pdo->prepare('INSERT INTO mrb_properties (town_id,pid,type,owner_id,owner_name,value,for_sale,residents,capacity) VALUES (?,?,?,?,?,?,?,?,?)');
+            foreach ($d['properties'] as $x) $st->execute([$town, i($x['id']), s($x['type'] ?? '', 30), i($x['ownerId'] ?? null), s($x['owner'] ?? '', 90),
+                i($x['value'] ?? 0), i($x['forSale'] ?? 0), i($x['residents'] ?? 0), i($x['capacity'] ?? 0)]);
+        }
+        if (!empty($d['ledger']) && is_array($d['ledger'])) {
+            $st = $pdo->prepare('INSERT IGNORE INTO mrb_ledger (town_id,lid,game_month,type,from_party,to_party,amount,note) VALUES (?,?,?,?,?,?,?,?)');
+            foreach ($d['ledger'] as $x) $st->execute([$town, i($x['id']), i($x['month'] ?? 0), s($x['type'] ?? '', 20), s($x['from'] ?? '', 120),
+                s($x['to'] ?? '', 255), i($x['amount'] ?? 0), s($x['note'] ?? '', 200)]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        fail('Sync failed: ' . $e->getMessage(), 500);
+    }
+    out(['ok' => true, 'citizens' => $n, 'time' => $now]);
+}
+
+case 'town': {
+    $town = townId();
+    $st = db()->prepare('SELECT id,name,game_month,game_date,population,meta,created_at,updated_at FROM mrb_towns WHERE id=?');
+    $st->execute([$town]);
+    $row = $st->fetch();
+    if (!$row) fail('Town not found', 404);
+    $row['meta'] = $row['meta'] ? json_decode($row['meta'], true) : null;
+    $c = db()->prepare('SELECT COUNT(*) total, SUM(alive) living FROM mrb_citizens WHERE town_id=?');
+    $c->execute([$town]);
+    $row['records'] = $c->fetch();
+    out(['ok' => true, 'town' => $row]);
+}
+
+case 'citizens': {
+    $town = townId();
+    $where = ['town_id = ?']; $args = [$town];
+    $f = $_GET['filter'] ?? 'alive';
+    if ($f === 'alive') $where[] = 'alive = 1'; elseif ($f === 'dead') $where[] = 'alive = 0';
+    if (!empty($_GET['q'])) { $where[] = "(CONCAT(first_name,' ',last_name) LIKE ? OR account_no LIKE ?)"; $q = '%' . $_GET['q'] . '%'; $args[] = $q; $args[] = $q; }
+    $order = ['age' => 'born_month ASC', 'young' => 'born_month DESC', 'name' => 'last_name, first_name', 'balance' => 'balance DESC'][$_GET['sort'] ?? 'age'] ?? 'born_month ASC';
+    $limit = max(1, min(5000, (int)($_GET['limit'] ?? 500)));
+    $offset = max(0, (int)($_GET['offset'] ?? 0));
+    $st = db()->prepare('SELECT cid id, first_name first, last_name last, gender, born_label born, died_label died, age, alive, father_id father, mother_id mother,
+        spouse_id spouse, job, education, account_no account, balance, earned, tax_paid taxPaid, income_last_year incomeLastYear, home
+        FROM mrb_citizens WHERE ' . implode(' AND ', $where) . " ORDER BY $order LIMIT $limit OFFSET $offset");
+    $st->execute($args);
+    out(['ok' => true, 'citizens' => $st->fetchAll()]);
+}
+
+case 'citizen': {
+    $town = townId();
+    $st = db()->prepare('SELECT * FROM mrb_citizens WHERE town_id=? AND cid=?');
+    $st->execute([$town, (int)($_GET['cid'] ?? 0)]);
+    $c = $st->fetch();
+    if (!$c) fail('Citizen not found', 404);
+    $c['children'] = json_decode($c['children'] ?: '[]', true);
+    $sim = json_decode($c['sim'] ?: 'null', true);
+    $c['story'] = $sim['ev'] ?? [];
+    unset($c['sim'], $c['town_id']);
+    $ids = array_filter(array_merge([$c['father_id'], $c['mother_id'], $c['spouse_id']], $c['children']));
+    $names = [];
+    if ($ids) {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $q = db()->prepare("SELECT cid, CONCAT(first_name,' ',last_name) name, age, alive FROM mrb_citizens WHERE town_id=? AND cid IN ($in)");
+        $q->execute(array_merge([$town], array_values($ids)));
+        foreach ($q->fetchAll() as $r) $names[$r['cid']] = $r;
+    }
+    $c['relatives'] = $names;
+    out(['ok' => true, 'citizen' => $c]);
+}
+
+case 'news': {
+    $town = townId();
+    $limit = max(1, min(500, (int)($_GET['limit'] ?? 100)));
+    $st = db()->prepare("SELECT nid id, date_label date, type, text FROM mrb_news WHERE town_id=? ORDER BY nid DESC LIMIT $limit");
+    $st->execute([$town]);
+    out(['ok' => true, 'news' => $st->fetchAll()]);
+}
+
+case 'properties': {
+    $town = townId();
+    $st = db()->prepare('SELECT pid id, type, owner_id ownerId, owner_name owner, value, for_sale forSale, residents, capacity FROM mrb_properties WHERE town_id=? ORDER BY pid');
+    $st->execute([$town]);
+    out(['ok' => true, 'properties' => $st->fetchAll()]);
+}
+
+case 'ledger': {
+    $town = townId();
+    $limit = max(1, min(1000, (int)($_GET['limit'] ?? 100)));
+    $st = db()->prepare("SELECT lid id, game_month month, type, from_party `from`, to_party `to`, amount, note FROM mrb_ledger WHERE town_id=? ORDER BY lid DESC LIMIT $limit");
+    $st->execute([$town]);
+    out(['ok' => true, 'ledger' => $st->fetchAll()]);
+}
+
+case 'export': {
+    $town = townId();
+    $row = requireToken($town);
+    $st = db()->prepare('SELECT * FROM mrb_citizens WHERE town_id=?');
+    $st->execute([$town]);
+    $cits = [];
+    foreach ($st->fetchAll() as $c) {
+        $cits[] = ['id' => (int)$c['cid'], 'first' => $c['first_name'], 'last' => $c['last_name'], 'gender' => $c['gender'], 'bornMonth' => (int)$c['born_month'],
+            'age' => (int)$c['age'], 'alive' => (bool)$c['alive'], 'father' => $c['father_id'] === null ? null : (int)$c['father_id'],
+            'mother' => $c['mother_id'] === null ? null : (int)$c['mother_id'], 'spouse' => $c['spouse_id'] === null ? null : (int)$c['spouse_id'],
+            'children' => json_decode($c['children'] ?: '[]', true), 'job' => $c['job'], 'education' => $c['education'], 'account' => $c['account_no'],
+            'balance' => (int)$c['balance'], 'earned' => (int)$c['earned'], 'taxPaid' => (int)$c['tax_paid'], 'incomeLastYear' => (int)$c['income_last_year'],
+            'home' => $c['home'], 'sim' => json_decode($c['sim'] ?: 'null', true)];
+    }
+    out(['ok' => true, 'name' => $row['name'], 'state' => $row['state'], 'citizens' => $cits]);
+}
+
+default:
+    fail('Unknown action', 404);
+}

@@ -601,7 +601,9 @@ const Life = {
       return;
     }
     // 2. buy a house that is for sale
-    const forSale = Game.s.buildings.filter(b => b.forSale && b.cons === undefined && !this.residentsOf(b).length && b.owner !== h.id && this.capacity(b) >= Math.min(need, 6) && b.forSale <= money * 0.9)
+    // a family that already has its own place only moves for a real upgrade (more room)
+    const minCap = oldHome && !curShared ? Math.max(curCap + 1, Math.min(need, 6)) : Math.min(need, 6);
+    const forSale = Game.s.buildings.filter(b => b.forSale && b.cons === undefined && !this.residentsOf(b).length && b.owner !== h.id && b.owner !== h.spouse && this.capacity(b) >= minCap && b.forSale <= money * 0.9)
       .sort((a, b) => this.capacity(b) - this.capacity(a) || a.forSale - b.forSale);
     if (forSale.length) {
       const b = forSale[0];
@@ -621,7 +623,7 @@ const Life = {
     }
     // 3. buy land and build a house
     const land = this.landPrice() * 4;
-    const types = CITIZEN_HOUSES.filter(t => BUILDINGS[t].level <= Game.s.level && this.buildCost(t) + land <= money * 0.85);
+    const types = CITIZEN_HOUSES.filter(t => BUILDINGS[t].level <= Game.s.level && this.buildCost(t) + land <= money * 0.85 && BUILDINGS[t].pop >= minCap);
     if (types.length) {
       const fit = types.filter(t => BUILDINGS[t].pop >= need).sort((a, b) => this.buildCost(a) - this.buildCost(b));
       const type = fit.length ? fit[0] : types.sort((a, b) => BUILDINGS[b].pop - BUILDINGS[a].pop)[0];
