@@ -47,6 +47,8 @@ const Input = {
       if (t[0] >= g.gx - 1 && t[0] <= g.gx + d.w + 1 && t[1] >= g.gy - 1 && t[1] <= g.gy + d.h + 1) {
         this.action = 'ghost'; this.ghostOff = [t[0] - g.gx, t[1] - g.gy];
       }
+    } else if (UI.mode === 'zone') {
+      this.action = 'zone';
     } else if (UI.mode === 'plant' && o && o.type === 'field') {
       this.action = 'plant';
     } else if (!UI.mode && o && o.type === 'field' && Game.fieldState(o) === 'ready') {
@@ -82,10 +84,10 @@ const Input = {
     if (!this.moved && Math.hypot(e.clientX - this.start.x, e.clientY - this.start.y) > 9) {
       this.moved = true; clearTimeout(this.longTimer);
       if (this.action === 'editpick') { UI.startMove(this.editTarget); this.action = 'ghost'; const t = Render.screenToTile(this.start.x, this.start.y); this.ghostOff = [t[0] - this.editTarget.gx, t[1] - this.editTarget.gy]; }
-      if (this.action === 'harvest' || this.action === 'plant') this.applyDrag(this.start.x, this.start.y);
+      if (this.action === 'harvest' || this.action === 'plant' || this.action === 'zone') this.applyDrag(this.start.x, this.start.y);
     }
     if (this.moved) {
-      if (this.action === 'harvest' || this.action === 'plant') {
+      if (this.action === 'harvest' || this.action === 'plant' || this.action === 'zone') {
         // interpolate so fast swipes don't skip fields
         const steps = Math.ceil(Math.hypot(dx, dy) / 10);
         for (let i = 1; i <= steps; i++) this.applyDrag(this.last.x + dx * i / steps, this.last.y + dy * i / steps);
@@ -123,6 +125,7 @@ const Input = {
     const key = gx + ',' + gy;
     if (this.lastTile === key) return;
     this.lastTile = key;
+    if (this.action === 'zone') { UI.paintZone(gx, gy); return; }
     const o = Game.at(gx, gy);
     if (!o || o.type !== 'field') return;
     if (this.action === 'harvest') UI.harvestField(o, true);

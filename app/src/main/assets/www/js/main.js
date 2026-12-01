@@ -2,21 +2,49 @@
 'use strict';
 
 const MRB = {
-  started: false,
+  started: false, booted: false, founded: false,
 
-  boot() {
+  async boot() {
     const canvas = document.getElementById('game');
+    const note = document.getElementById('title-note');
+    const playBtn = document.getElementById('btn-play');
+    playBtn.classList.add('disabled');
+    note.textContent = 'Opening town database…';
+
     const isNew = !Game.load();
     if (isNew) Game.newState();
+
+    // citizens live in the local database (IndexedDB)
+    await DB.open();
+    if (Game.s.life) {
+      const ok = await DB.loadLife();
+      if (ok) { Life.ready = true; Life.buildIndex(); }
+      else if (Cloud.enabled()) {
+        note.textContent = 'Loading citizens from the cloud…';
+        try { const c = Cloud.cfg(); await Cloud.restore(c.url, c.apiKey, c.townId); } catch (e) { console.error(e); }
+      }
+      if (!Life.ready) { Game.s.life = null; this.founded = Life.init(); }
+    } else {
+      this.founded = Life.init();
+    }
+
     Render.init(canvas);
     World.init();
     Input.init(canvas);
     UI.init();
-    Render.syncCitizens();
     Audio2.soundOn = Game.s.settings.sound;
     Audio2.musicOn = Game.s.settings.music;
 
-    // focus camera on the town
+    // simulate the town life that happened while the app was closed
+    const pending = Life.pendingMonths();
+    if (pending > 1) {
+      note.textContent = `Catching up on ${pending} months of town life…`;
+      await Life.catchUp((d, t) => { note.textContent = `Simulating town life… ${Math.round(d / t * 100)}% (${Life.dateStr(Life.month())})`; });
+    }
+    Life.buildIndex();
+    Render.syncCitizens();
+    await DB.saveLife(true);
+
     const th = Game.s.buildings.find(b => b.type === 'barn');
     if (th) Render.centerOn(th.gx + 4, th.gy + 5, false);
 
@@ -24,20 +52,25 @@ const MRB = {
     requestAnimationFrame(loop);
 
     setInterval(() => Game.save(), 5000);
+    setInterval(() => DB.saveLife(), 10000);
+    setInterval(() => Cloud.sync(), 30000);
+    setTimeout(() => Cloud.sync(), 4000);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { Game.save(); Audio2.suspend(); } else Audio2.resume();
+      if (document.hidden) this.onPause();
+      else this.onResume();
     });
-    window.addEventListener('pagehide', () => Game.save());
+    window.addEventListener('pagehide', () => { Game.save(); DB.saveLife(); });
 
-    const note = document.getElementById('title-note');
-    note.textContent = isNew ? 'A new island awaits!' : `Welcome back to ${Game.s.town || 'your town'}!`;
+    this.booted = true;
+    playBtn.classList.remove('disabled');
+    note.textContent = isNew ? 'A new island awaits!' : `Welcome back to ${Game.s.town || 'your town'}! · ${Life.livingCount} citizens · ${Life.dateStr(Life.month())}`;
     const play = () => this.start(isNew);
-    document.getElementById('btn-play').onclick = play;
+    playBtn.onclick = play;
     document.getElementById('title').addEventListener('click', e => { if (e.target.id !== 'btn-play') play(); });
   },
 
   start(isNew) {
-    if (this.started) return;
+    if (this.started || !this.booted) return;
     this.started = true;
     Audio2.init();
     Audio2.play('unlock');
@@ -45,29 +78,52 @@ const MRB = {
     setTimeout(() => document.getElementById('title').remove(), 600);
     if (isNew) {
       UI._afterName = () => {
-        UI.toast('Tap the golden wheat to harvest it!', '🌾');
-        const f = Game.s.buildings.find(b => b.type === 'field' && b.crop);
-        if (f) Render.centerOn(f.gx + 1, f.gy);
-        setTimeout(() => { if (Game.dailyAvailable()) UI.openDaily(); }, 4000);
+        if (!Game.s.life.founded) Game.s.life.founded = Game.s.town;
+        this.showFounders(() => {
+          UI.toast('Tap the golden wheat to harvest it!', '🌾');
+          const f = Game.s.buildings.find(b => b.type === 'field' && b.crop);
+          if (f) Render.centerOn(f.gx + 1, f.gy);
+          setTimeout(() => { if (Game.dailyAvailable()) UI.openDaily(); }, 4000);
+        });
       };
       UI.askTownName(true);
     } else {
+      if (this.founded) this.showFounders();
       const ready = Game.s.buildings.filter(b => b.type === 'field' && Game.fieldState(b) === 'ready').length;
       if (ready) UI.toast(`${ready} field${ready > 1 ? 's are' : ' is'} ready to harvest!`, '🌾');
       if (Game.dailyAvailable()) setTimeout(() => UI.openDaily(), 700);
     }
   },
 
-  resetGame() {
+  showFounders(after) {
+    const ps = [...Life.people.values()].slice(0, 4);
+    for (const p of ps) if (p.ev[0]) p.ev[0][1] = 'Arrived as one of the founders of ' + (Game.s.town || 'the town');
+    const fn = Life.news.find(n => n.t === 'found');
+    if (fn) fn.txt = `${Life.listNames(ps)} founded ${Game.s.town || 'the town'}. A new story begins!`;
+    UI._founderAfter = after;
+    UI.showModal(`<div class="ribbon">Meet your founders</div>
+      <p>Every citizen of ${esc(Game.s.town || 'your town')} is a real person. These four will marry, raise families, work, pay taxes, buy land and build homes — all by themselves.</p>
+      <div class="founders">${ps.map(p => `<button class="founder" data-act="founderOpen" data-id="${p.id}"><img src="${UI.portrait(p, 96)}" alt=""><b>${esc(p.fn)}</b><small>${esc(p.ln)} · ${Life.age(p)}</small></button>`).join('')}</div>
+      <p style="font-size:13px">⏳ 1 year = 6 minutes · adults at 20 (2 h) · life ≈ 80 years (8 h).<br>Your job as Mayor: build homes, jobs, roads and services.</p>
+      <div class="actions"><button class="btn btn-green btn-xl" data-act="foundersOk">Let's grow!</button></div>`, false);
+  },
+
+  async resetGame() {
     Game.reset();
+    await DB.wipe();
     Game.s = null;
     location.reload();
   },
 
-  onPause() { Game.save(); Audio2.suspend(); },
+  onPause() { if (Game.s) { Game.save(); DB.saveLife(); } Audio2.suspend(); },
   onResume() { Audio2.resume(); },
   onBack() { return UI.onBack(); },
 };
+
+Object.assign(UI.acts, {
+  foundersOk() { UI.closeModal(); const f = UI._founderAfter; UI._founderAfter = null; if (f) f(); },
+  founderOpen(d) { UI.closeModal(); const f = UI._founderAfter; UI._founderAfter = null; if (f) f(); UI.nav = []; UI.openCitizen(+d.id); },
+});
 
 window.MRB = MRB;
 window.addEventListener('load', () => MRB.boot());

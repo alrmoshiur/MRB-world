@@ -117,24 +117,37 @@ const Render = {
 
   /* ---------- citizens ---------- */
   syncCitizens() {
-    const want = Math.min(28, Math.floor(Game.population() / 4) + 2);
+    const pop = Game.population();
+    const want = Math.min(28, Life.ready ? Math.ceil(pop * 0.75) : Math.floor(pop / 4) + 2);
+    // drop walkers whose citizen died, then top up
+    this.citizens = this.citizens.filter(c => !c.pid || Life.alive(Life.get(c.pid)));
     while (this.citizens.length < want) this.citizens.push(this.newCitizen());
     while (this.citizens.length > want) this.citizens.pop();
   },
   newCitizen() {
     const roads = Game.s.buildings.filter(b => b.type === 'road' || b.type === 'path');
     const r = roads.length ? roads[Math.floor(Math.random() * roads.length)] : { gx: 24, gy: 24 };
-    const shirts = ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6', '#2ecc71', '#e67e22', '#1abc9c', '#ff6fae'];
-    const skins = ['#f5d0a9', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-    const hair = ['#3b2a1a', '#7a4e2d', '#e2b65b', '#222', '#a0522d'];
+    const out = new Set(this.citizens.map(c => c.pid));
+    const pool = Life.ready ? Life.living.filter(p => !out.has(p.id) && Life.age(p) >= 3) : [];
+    const p = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    const look = p ? p.look : [Math.floor(Math.random() * 5), Math.floor(Math.random() * 5), Math.floor(Math.random() * 8)];
     return {
       x: r.gx + 0.5, y: r.gy + 0.5, tx: r.gx + 0.5, ty: r.gy + 0.5,
       v: 0.6 + Math.random() * 0.5, wait: Math.random() * 2,
-      shirt: shirts[Math.floor(Math.random() * shirts.length)],
-      skin: skins[Math.floor(Math.random() * skins.length)],
-      hair: hair[Math.floor(Math.random() * hair.length)],
+      shirt: LOOK.shirt[look[2] % 8], skin: LOOK.skin[look[0] % 5], hair: LOOK.hair[look[1] % 5],
+      pid: p ? p.id : null, kid: p ? Life.age(p) < 13 : false, old: p ? Life.age(p) >= 65 : false, fem: p ? p.g === 'f' : false,
       ph: Math.random() * 6,
     };
+  },
+  pickCitizen(sx, sy) {
+    let best = null, bd = Math.max(14, 16 * this.cam.zoom);
+    for (const c of this.citizens) {
+      if (!c.pid) continue;
+      const s = this.tileToScreen(c.x, c.y);
+      const d = Math.hypot(sx - s[0], sy - (s[1] - 9 * this.cam.zoom));
+      if (d < bd) { bd = d; best = c.pid; }
+    }
+    return best;
   },
   isWalk(gx, gy) {
     const o = Game.at(gx, gy);
@@ -171,13 +184,16 @@ const Render = {
     const bob = moving ? Math.abs(Math.sin(this.t * 9 + c.ph)) * 1.6 : 0;
     const x = w[0], y = w[1] - bob;
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(w[0], w[1], 4, 2, 0, 0, 7); ctx.fill();
+    if (c.kid) { ctx.save(); ctx.translate(x, y); ctx.scale(0.7, 0.7); ctx.translate(-x, -y); }
     // legs
     ctx.strokeStyle = '#34495e'; ctx.lineWidth = 1.6;
     const sw = moving ? Math.sin(this.t * 9 + c.ph) * 1.5 : 0;
     ctx.beginPath(); ctx.moveTo(x - 1, y - 5); ctx.lineTo(x - 1 + sw, y); ctx.moveTo(x + 1, y - 5); ctx.lineTo(x + 1 - sw, y); ctx.stroke();
     ctx.fillStyle = c.shirt; ctx.beginPath(); ctx.ellipse(x, y - 8, 3.2, 4.2, 0, 0, 7); ctx.fill();
     ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(x, y - 14.5, 3, 0, 7); ctx.fill();
-    ctx.fillStyle = c.hair; ctx.beginPath(); ctx.arc(x, y - 15.5, 3, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = c.old ? '#d9d9d9' : c.hair; ctx.beginPath(); ctx.arc(x, y - 15.5, 3, Math.PI, 0); ctx.fill();
+    if (c.fem) { ctx.fillRect(x - 3, y - 15.5, 1.4, 4); ctx.fillRect(x + 1.6, y - 15.5, 1.4, 4); }
+    if (c.kid) ctx.restore();
   },
 
   /* ---------- effects ---------- */
@@ -248,7 +264,7 @@ const Render = {
     this.drawWaves(ctx, view);
     this.drawIsland(ctx);
     this.drawGround(ctx, view);
-    if (this.ghost || (UI && UI.mode === 'edit')) this.drawGrid(ctx, view);
+    if (this.ghost || (UI && (UI.mode === 'edit' || UI.mode === 'zone'))) this.drawGrid(ctx, view);
     this.drawFlat(ctx, view);
     this.drawObjects(ctx, view);
     this.drawGhost(ctx);
@@ -339,7 +355,26 @@ const Render = {
     if (alpha !== 1) ctx.globalAlpha = 1;
   },
 
+  drawZones(ctx, view) {
+    const z = Game.s.zones;
+    if (!z) return;
+    const strong = UI.mode === 'zone';
+    ctx.fillStyle = strong ? 'rgba(90,200,255,0.38)' : 'rgba(90,200,255,0.16)';
+    ctx.strokeStyle = strong ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    for (const k in z) {
+      const gx = k % MAP, gy = Math.floor(k / MAP);
+      const w = this.tileToWorld(gx + 0.5, gy + 0.5);
+      if (!this.inView(w[0], w[1], view)) continue;
+      const o = Game.at(gx, gy);
+      if (o && !strong) continue;
+      const P = (a, b) => this.tileToWorld(a, b);
+      ctx.beginPath(); ctx.moveTo(...P(gx + 0.06, gy + 0.06)); ctx.lineTo(...P(gx + 0.94, gy + 0.06)); ctx.lineTo(...P(gx + 0.94, gy + 0.94)); ctx.lineTo(...P(gx + 0.06, gy + 0.94)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+  },
   drawFlat(ctx, view) {
+    this.drawZones(ctx, view);
     for (const b of Game.s.buildings) {
       if (b === (this.ghost && this.ghost.moving)) continue;
       if (b.type !== 'road' && b.type !== 'path' && b.type !== 'field') continue;
@@ -616,7 +651,8 @@ const Render = {
     } else if (d.biz) {
       if (b.reg >= Math.max(15, d.biz.cap * 0.15)) icon = '💰';
       else if (!d.biz.tourism && !b.stock.length && b.reg < 1) { icon = '📦'; dim = true; }
-    } else if (d.cat === 'house' && Game.rentReady(b)) icon = '💰';
+    } else if (d.cat === 'house' && Game.rentReady(b) && (!Life.ready || (b.rentPool || 0) >= 15)) icon = '💰';
+    else if (d.cat === 'house' && b.forSale && Life.ready && !Life.residentsOf(b).length) { icon = '🏷️'; dim = true; }
     return { icon, ring, dim };
   },
   bubbleBg() {

@@ -15,6 +15,13 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.net.Uri;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,6 +35,8 @@ public class MainActivity extends Activity {
 
     private static final String PREFS = "mrb_world";
     private static final String KEY_SAVE = "save";
+
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
 
     private WebView webView;
     private SharedPreferences prefs;
@@ -73,6 +82,27 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 pushSafeArea();
             }
+
+            /* Serve the bundled game from a secure https origin so IndexedDB,
+               localStorage and fetch() to the cloud database all work normally. */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if (!"https".equals(u.getScheme()) || !ASSET_HOST.equals(u.getHost())) return null;
+                String path = u.getPath() == null ? "" : u.getPath();
+                if (path.startsWith("/")) path = path.substring(1);
+                if (path.isEmpty()) path = "index.html";
+                try {
+                    InputStream in = getAssets().open("www/" + path);
+                    WebResourceResponse r = new WebResourceResponse(mimeOf(path), "UTF-8", in);
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Cache-Control", "no-cache");
+                    r.setResponseHeaders(h);
+                    return r;
+                } catch (IOException e) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(), null);
+                }
+            }
         });
         webView.setOnApplyWindowInsetsListener((v, insets) -> {
             pushSafeArea();
@@ -81,7 +111,18 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         hideSystemUi();
-        webView.loadUrl("file:///android_asset/www/index.html");
+        webView.loadUrl("https://" + ASSET_HOST + "/index.html");
+    }
+
+    private static String mimeOf(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".js")) return "application/javascript";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
     }
 
     /** Sends display-cutout insets to the page as CSS variables so the HUD avoids notches. */

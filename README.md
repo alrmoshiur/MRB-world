@@ -2,7 +2,36 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v2.0.0.apk`](dist/MRB-World-v2.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v3.0.0.apk`](dist/MRB-World-v3.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 3.0: living citizens
+
+Every resident is a real person stored in a database, with a name, family, job, bank account and home. The town runs itself; the Mayor (you) builds and develops it.
+
+- **Four founders:** the town starts with 2 men and 2 women. Everyone after them is born in town.
+- **Timescale:** 1 game month = 30 s, so 1 year = 6 min, adulthood (20 years) = 2 h, and an 80-year lifespan = 8 h. Life expectancy is about 80 years (+2 with a Hospital).
+- **Marriage:** people marry at about 20, to someone of the opposite sex who isn't a close relative (parents, siblings, half-siblings, aunts and uncles are ruled out; cousins are allowed).
+- **Children:** couples want 10–15 children. Births slow down when the home is crowded.
+- **Growing up:** children go to School (6–17) and University (18–21), which raises wages. Adults work at your farms, factories, shops and public buildings, and retire at 65.
+- **Money:** every citizen has a bank account. They receive wages, pay income tax (10%) and property tax into the Town Hall treasury, pay living costs and rent, and earn interest. When someone dies, their money and houses go to their spouse or children.
+- **Housing:** newlyweds rent town housing, buy houses for sale from other citizens, or buy land from the town and build their own home (land sales pay the Mayor). Use **Residential Zones** to choose where they may build.
+- **Registry:** search and filter every citizen. See households, a census with an age pyramid and population history, a news feed, and a land and property ledger. Each citizen has a profile with family links, job, bank details, home and life story. Tap a person walking on the map to open their profile.
+- **Database:** citizens are stored in an on-device database (IndexedDB) and can sync live to your own **Firebase Realtime Database** (Settings › Cloud database). A Town ID lets you load the same town on another device.
+- **Web dashboard:** `web/dashboard.html` shows the live town (statistics, citizens, family links, news) in any browser.
+- **Offline time:** the simulation runs on the device. When you reopen the app it simulates the time you were away, up to 1 real day.
+- **New policies:** Open Borders (immigrants) and Child Benefit.
+
+### Connecting the cloud database (free Firebase plan)
+
+1. Create a project at console.firebase.google.com.
+2. Build › Realtime Database › Create database.
+3. Build › Authentication › Sign-in method › enable **Anonymous**.
+4. Realtime Database › Rules:
+   ```json
+   { "rules": { "towns": { "$town": { ".read": "auth != null", ".write": "auth != null" } } } }
+   ```
+5. In the game: Settings › Cloud database. Enter the database URL and the Web API key (Project settings), then tap **Connect**.
+6. To view the town live, open `web/dashboard.html` in a browser and enter the same URL, key and Town ID.
 
 ## What's new in 2.0
 
@@ -42,13 +71,16 @@ app/src/main/assets/www/   The game (HTML5 canvas + JS, no external dependencies
   js/data.js, data2.js     Items, crops, recipes, buildings, Town Hall, policies, achievements
   js/game.js               Game state and rules, save/load
   js/systems.js            Town Hall, treasury, policies, happiness, businesses, achievements
+  js/life.js               Citizen life simulation: births, marriages, deaths, jobs, money, housing
+  js/db.js                 IndexedDB storage + Firebase Realtime Database sync
   js/sprites.js, sprites2.js  Procedural isometric art (all art is drawn in code)
   js/render.js             Camera, terrain, depth-sorted drawing, effects
   js/world.js              Day/night, weather, traffic, boats, birds, the Mayor
   js/input.js              Touch/mouse: tap, drag-harvest, pan, pinch
-  js/ui.js, ui2.js         HUD, shop, panels, Mayor's Office, businesses, achievements
+  js/ui.js, ui2.js, ui3.js HUD, shop, panels, Mayor's Office, citizens registry & profiles, cloud
   js/audio.js              WebAudio sound effects and music
-app/src/main/java/...      Android WebView host (saves, haptics, immersive mode)
+app/src/main/java/...      Android WebView host (secure origin, saves, haptics, immersive mode)
+web/dashboard.html         Live web dashboard for a town in Firebase
 ```
 
 ## Running in a browser

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MRB World Live</title>
+<style>
+  :root { --bg: #f4f7fb; --card: #fff; --ink: #1f2a37; --soft: #6b7785; --line: #e3e8ef; --acc: #2f80ed; --ok: #2e9b4f; --bad: #d64545; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #10151c; --card: #18202a; --ink: #e8edf3; --soft: #93a0ae; --line: #2a3542; --acc: #5ea2ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 16px 8px; max-width: 1100px; margin: auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  h1 { margin: 0; font-size: 24px; }
+  .live { font-size: 13px; color: var(--soft); }
+  .live b { color: var(--ok); }
+  main { max-width: 1100px; margin: auto; padding: 0 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  form.card { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: end; margin-bottom: 14px; }
+  label { font-size: 12px; color: var(--soft); display: grid; gap: 4px; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 100%; }
+  button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 0; background: var(--acc); color: #fff; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--soft); }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--soft); cursor: pointer; user-select: none; }
+  tr.p { cursor: pointer; }
+  tr.p:hover { background: var(--bg); }
+  .dead { color: var(--soft); }
+  .tbl { max-height: 560px; overflow: auto; }
+  .news div { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .news small { color: var(--soft); display: block; font-size: 11px; }
+  .err { color: var(--bad); font-size: 13px; }
+  dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); width: min(560px, 94vw); padding: 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; font-size: 14px; }
+  .kv span { color: var(--soft); }
+  a.pl { color: var(--acc); cursor: pointer; text-decoration: none; margin-right: 6px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<header><h1>🏘️ <span id="town">MRB World</span> <small id="date" style="font-size:14px;color:var(--soft)"></small></h1><div class="live" id="live">Not connected</div></header>
+<main>
+  <form class="card" id="cfg">
+    <label>Database URL<input id="url" placeholder="https://your-project-default-rtdb.firebaseio.com" required></label>
+    <label>Web API key (optional)<input id="key" placeholder="AIza…"></label>
+    <label>Town ID<input id="tid" placeholder="town-xxxxxxxxxx" required></label>
+    <button>Connect</button>
+    <div class="err" id="err"></div>
+  </form>
+  <div id="app" class="hide">
+    <div class="stats" id="stats"></div>
+    <div class="cols">
+      <div class="card"><div style="display:flex;gap:8px;margin-bottom:8px"><input id="q" placeholder="Search citizens…"><select id="f" style="font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="alive">Living</option><option value="dead">Deceased</option><option value="all">Everyone</option></select></div>
+        <div class="tbl"><table><thead><tr><th data-s="name">Name</th><th data-s="age">Age</th><th data-s="job">Job</th><th data-s="balance">Balance</th><th>Home</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+      <div class="card news"><b>📰 Town news</b><div id="news"></div></div>
+    </div>
+  </div>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let cfg = {}, token = null, tokenExp = 0, data = { citizens: {}, meta: null, news: {} }, sort = 'age';
+try { cfg = JSON.parse(localStorage.getItem('mrbDash') || '{}'); } catch (e) {}
+$('url').value = cfg.url || ''; $('key').value = cfg.key || ''; $('tid').value = cfg.tid || '';
+
+async function auth() {
+  if (!cfg.key) return null;
+  if (token && tokenExp > Date.now() + 60000) return token;
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + encodeURIComponent(cfg.key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"returnSecureToken":true}' });
+  if (!r.ok) throw new Error('Sign-in failed (' + r.status + ')');
+  const j = await r.json(); token = j.idToken; tokenExp = Date.now() + j.expiresIn * 1000; return token;
+}
+async function get(path) {
+  const t = await auth();
+  const r = await fetch(`${cfg.url.replace(/\/+$/, '')}/towns/${cfg.tid}/${path}.json${t ? '?auth=' + t : ''}`);
+  if (!r.ok) throw new Error('Database error ' + r.status);
+  return r.json();
+}
+function list(o) { return Array.isArray(o) ? o.map((v, i) => [i, v]).filter(x => x[1]) : Object.entries(o || {}); }
+async function refresh() {
+  try {
+    const [meta, citizens, news] = await Promise.all([get('meta'), get('citizens'), get('news')]);
+    if (!meta) throw new Error('No town found with that ID.');
+    data = { meta, citizens: Object.fromEntries(list(citizens)), news: Object.fromEntries(list(news)) };
+    $('err').textContent = ''; $('app').classList.remove('hide');
+    render();
+    $('live').innerHTML = `<b>● Live</b> · updated ${new Date(meta.updatedAt).toLocaleTimeString()}`;
+  } catch (e) { $('err').textContent = e.message; $('live').textContent = 'Error'; }
+}
+function render() {
+  const m = data.meta;
+  $('town').textContent = m.town; $('date').textContent = m.date;
+  const st = [['👥', m.population, 'Living citizens'], ['👨', m.men, 'Men'], ['👩', m.women, 'Women'], ['🧒', m.children, 'Children'], ['👴', m.seniors, 'Seniors'],
+    ['💍', m.couples, 'Couples'], ['💼', m.employed, 'Employed'], ['🏚️', m.homeless, 'Homeless'], ['⚰️', m.deceased, 'Deceased'], ['💰', m.wealth.toLocaleString(), 'Citizens’ savings'],
+    ['🏛️', m.taxPerMin + '/min', 'Tax income'], ['😄', m.happiness + '%', 'Happiness'], ['👶', m.stats.births, 'Births'], ['💒', m.stats.marriages, 'Marriages']];
+  $('stats').innerHTML = st.map(([i, v, n]) => `<div class="card stat">${i}<b>${v}</b><span>${n}</span></div>`).join('');
+  const q = $('q').value.toLowerCase(), f = $('f').value;
+  let rows = Object.entries(data.citizens).filter(([, c]) => (f === 'all' || (f === 'alive') === c.alive) && (!q || c.name.toLowerCase().includes(q)));
+  rows.sort(([, a], [, b]) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'job' ? String(a.job || '').localeCompare(String(b.job || '')) : sort === 'balance' ? b.balance - a.balance : b.age - a.age);
+  $('rows').innerHTML = rows.slice(0, 500).map(([id, c]) => `<tr class="p ${c.alive ? '' : 'dead'}" data-id="${id}"><td>${c.gender === 'male' ? '♂' : '♀'} ${esc(c.name)}</td><td>${c.age}</td><td>${esc(c.job || '—')}</td><td>${(c.balance || 0).toLocaleString()}</td><td>${esc(c.home || '—')}</td></tr>`).join('');
+  $('news').innerHTML = Object.values(data.news).reverse().slice(0, 60).map(n => `<div><small>${esc(n.date)}</small>${esc(n.text)}</div>`).join('');
+}
+function person(id) {
+  const c = data.citizens[id]; if (!c) return;
+  const link = x => x && data.citizens[x] ? `<a class="pl" data-id="${x}">${esc(data.citizens[x].name)}</a>` : '—';
+  $('dlg').innerHTML = `<h2 style="margin:0 0 4px">${esc(c.name)}</h2><p style="margin:0 0 12px;color:var(--soft)">${c.gender} · ${c.alive ? c.age + ' years old' : 'died ' + esc(c.died) + ' aged ' + c.age} · born ${esc(c.born)}</p>
+    <div class="kv"><span>Spouse</span><div>${link(c.spouse)}</div><span>Father</span><div>${link(c.father)}</div><span>Mother</span><div>${link(c.mother)}</div>
+    <span>Children</span><div>${(c.children || []).map(link).join(' ') || '—'}</div><span>Job</span><div>${esc(c.job || '—')}</div><span>Education</span><div>${esc(c.education)}</div>
+    <span>Bank account</span><div>${esc(c.account)}</div><span>Balance</span><div>${(c.balance || 0).toLocaleString()} coins</div><span>Earned</span><div>${(c.earned || 0).toLocaleString()}</div>
+    <span>Taxes paid</span><div>${(c.taxPaid || 0).toLocaleString()}</div><span>Home</span><div>${esc(c.home || '—')}</div></div>
+    ${c.sim && c.sim.ev ? `<h3>Life story</h3>${list(c.sim.ev).reverse().map(([, e]) => `<div style="font-size:13px;padding:3px 0">• ${esc(e[1])}</div>`).join('')}` : ''}
+    <p style="text-align:right"><button onclick="dlg.close()">Close</button></p>`;
+  if (!$('dlg').open) $('dlg').showModal();
+}
+$('cfg').addEventListener('submit', e => {
+  e.preventDefault();
+  cfg = { url: $('url').value.trim(), key: $('key').value.trim(), tid: $('tid').value.trim() };
+  try { localStorage.setItem('mrbDash', JSON.stringify(cfg)); } catch (err) {}
+  token = null; refresh();
+});
+$('rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) person(tr.dataset.id); });
+$('dlg').addEventListener('click', e => { const a = e.target.closest('a[data-id]'); if (a) person(a.dataset.id); });
+document.querySelector('thead').addEventListener('click', e => { const th = e.target.closest('th[data-s]'); if (th) { sort = th.dataset.s; render(); } });
+$('q').addEventListener('input', render); $('f').addEventListener('change', render);
+if (cfg.url && cfg.tid) refresh();
+setInterval(() => { if (cfg.url && cfg.tid) refresh(); }, 15000);
+</script>
+</body>
+</html>

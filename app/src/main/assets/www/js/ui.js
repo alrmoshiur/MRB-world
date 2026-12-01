@@ -33,7 +33,8 @@ const UI = {
     $('#btn-settings').onclick = () => { Audio2.play('open'); this.openSettings(); };
     $('#pill-coins').onclick = () => { Audio2.play('open'); this.openBank(); };
     $('#pill-gems').onclick = () => { Audio2.play('open'); this.openBank(); };
-    $('#pill-pop').onclick = () => { Audio2.play('click'); this.toast(`Residents ${Game.population()} / limit ${Game.popCap()}. Houses add residents, community buildings raise the limit.`, '😊'); };
+    $('#pill-pop').onclick = () => { Audio2.play('open'); this.openRegistry(); };
+    Events.on('month', () => { Render.syncCitizens(); });
     $('#lvl').onclick = () => { Audio2.play('open'); this.openOffice(); };
     $('#btn-ach').onclick = () => { Audio2.play('open'); this.openAchievements(); };
     $('#pill-happy').onclick = () => { Audio2.play('open'); this.openOffice('office'); };
@@ -83,7 +84,7 @@ const UI = {
     const s = Game.s; if (!s) return;
     const set = (id, v) => { const el = document.getElementById(id); if (el.textContent !== String(v)) { el.textContent = v; const p = el.closest('.pill'); if (p) { p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); } } };
     set('coins', fmt(s.coins)); set('gems', fmt(s.gems));
-    $('#pop').textContent = `${Game.population()}/${Game.popCap()}`;
+    $('#pop').textContent = Life.ready ? fmt(Life.livingCount) : `${Game.population()}/${Game.popCap()}`;
     $('#lvl-num').textContent = s.level;
     const need = xpForLevel(s.level);
     $('#xp-fill').style.width = (s.level >= MAX_LEVEL ? 100 : Math.min(100, s.xp / need * 100)) + '%';
@@ -118,6 +119,7 @@ const UI = {
   tick() {
     if (!Game.s) return;
     Game.update();
+    Life.update();
     this.updateHUD();
     // live countdowns
     document.querySelectorAll('[data-end]').forEach(el => {
@@ -207,7 +209,16 @@ const UI = {
       Audio2.play('click');
       return;
     }
+    if (this.mode === 'zone') {
+      const t = Render.screenToTile(sx, sy);
+      this.paintZone(Math.floor(t[0]), Math.floor(t[1])); Audio2.play('click');
+      return;
+    }
     if (!this.mode && World.hitMayor(sx, sy)) { this.mayorTap(); return; }
+    if (!this.mode) {
+      const w = Render.pickCitizen(sx, sy);
+      if (w) { Audio2.play('pop'); this.nav = []; this.openCitizen(w); return; }
+    }
     const hit = Render.pick(sx, sy);
     const o = hit.obj;
     if (this.mode === 'edit') {
@@ -237,6 +248,12 @@ const UI = {
     if (this.isObstacle(o)) { Audio2.play('click'); this.obstaclePopover(o, sx, sy); return; }
     const d = BUILDINGS[o.type];
     if (o.cons !== undefined) {
+      if (o.owner) {
+        const ow = Life.get(o.owner);
+        const [ax, ay] = this.anchor(o);
+        this.popover(ax, ay, `<h4>🚧 ${d.name}</h4><div class="muted">The ${esc(ow ? ow.ln : '')} family is building their new home.</div><div class="bar" data-end="${o.cons}" data-dur="${(Math.ceil((d.build || 10) / 15) + 1) * 30}" style="margin:0 0 6px"><i></i><span></span></div>${ow ? `<div class="row">${this.chipP(ow.id)}</div>` : ''}`);
+        this.tick(); return;
+      }
       if (Game.consState(o) === 'ready') { this.finishBuild(o); }
       else { Audio2.play('click'); this.consPopover(o, sx, sy); }
       return;
@@ -665,6 +682,7 @@ const UI = {
       const types = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].cat === t);
       types.sort((a, b) => BUILDINGS[a].level - BUILDINGS[b].level);
       let h = '<div class="grid">';
+      if (t === 'road') h += `<button class="card tap" data-act="zoneTool"><div class="ic th" style="font-size:46px">🏘️</div><div class="nm">Residential Zone</div><div class="ds">Paint land where citizens may buy plots and build their own homes.</div><div class="pr">Free</div></button>`;
       for (const k of types) {
         const d = BUILDINGS[k];
         const why = Game.buyBlock(k);
@@ -672,9 +690,10 @@ const UI = {
         const price = Game.priceOf(k);
         const owned = Game.ownedCount(k), max = Game.maxOwned(k);
         let extra = '';
-        if (d.pop) extra = `<span class="chip ok">😊 +${d.pop}</span>`;
+        if (d.pop) extra = `<span class="chip ok">🛏️ ${d.pop} beds · rent</span>`;
         if (d.cap) extra = `<span class="chip ok">👥 limit +${d.cap}</span>`;
-        if (d.needPop) extra = `<span class="chip ${Game.population() >= d.needPop ? 'ok' : 'bad'}">😊 ${d.needPop} needed</span>`;
+        if (d.needPop) extra = `<span class="chip ${Game.population() >= Game.needPop(k) ? 'ok' : 'bad'}">👥 ${Game.needPop(k)} citizens</span>`;
+        if (JOBS[k] && JOBS[k][0] >= 1) extra += `<span class="chip">💼 ${JOBS[k][0]} jobs</span>`;
         if (d.biz) extra += d.biz.tourism ? `<span class="chip">🧳 Tourism income</span>` : `<span class="chip">${d.biz.accepts.slice(0, 5).map(i => ITEMS[i].icon).join('')}</span>`;
         if (d.happy) extra = `<span class="chip ok">😄 +${d.happy} happiness</span>`;
         h += `<button class="card tap ${why ? 'locked' : ''}" data-act="buy" data-type="${k}">
@@ -857,10 +876,12 @@ const UI = {
       <div class="setting"><span>🎵 Music</span><button class="toggle ${s.music ? 'on' : ''}" data-act="toggleMusic"></button></div>
       <div class="setting"><span>🌙 Day & night cycle</span><button class="toggle ${s.daynight ? 'on' : ''}" data-act="toggleDayNight"></button></div>
       <div class="setting"><span>🌧️ Weather (rain helps crops)</span><button class="toggle ${s.weather ? 'on' : ''}" data-act="toggleWeather"></button></div>
+      <div class="setting"><span>☁️ Cloud database</span><button class="btn btn-sm btn-green" data-act="openCloud">${Cloud.enabled() ? 'Live ●' : 'Set up'}</button></div>
+      <div class="setting"><span>📰 Citizen news pop-ups</span><button class="toggle ${s.lifeToasts !== false ? 'on' : ''}" data-act="toggleLifeToasts"></button></div>
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v2.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v3.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {
@@ -960,6 +981,7 @@ const UI = {
   onBack() {
     if (this.modalOpen) { if (this.modalClosable !== false) { this.closeModal(); } return true; }
     if (!$('#popover').classList.contains('hidden')) { this.closePopover(); return true; }
+    if (this.panel && this.nav.length > 1) { this.acts.navBack(); return true; }
     if (this.panel) { this.closeSheet(); return true; }
     if (this.mode || Render.ghost) { this.exitMode(); return true; }
     return false;
