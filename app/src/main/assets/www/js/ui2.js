@@ -92,7 +92,7 @@ Object.assign(UI, {
       const mats = { brick: r.brick, bolt: r.bolt, paint: r.paint };
       html += `<div class="section-title">Requirements</div><div class="row wrap center" style="gap:6px">
         <span class="chip ${s.level >= r.level ? 'ok' : 'bad'}">⭐ Level ${r.level}</span>
-        <span class="chip ${s.coins >= r.coins ? 'ok' : 'bad'}">${COIN} ${fmt(r.coins)}</span>${this.ingredientChips(mats)}
+        <span class="chip ${s.coins >= r.coins ? 'ok' : 'bad'}">${tkS(r.coins)}</span>${this.ingredientChips(mats)}
         <span class="chip">⏱ ${fmtTime(next.build)}</span></div>
         <div class="row center" style="margin-top:14px"><button class="btn btn-green ${Game.thUpgradeBlock() ? 'disabled' : ''}" data-act="upgradeTH">⬆️ Upgrade Town Hall</button></div>
         <p class="muted" style="text-align:center;margin-top:8px">Get 🧱🔩🎨 from the Mine, orders and clearing land.</p>`;
@@ -175,7 +175,7 @@ Object.assign(UI, {
         const have = Game.count(it);
         const each = Math.round(ITEMS[it].price * Game.bizMult());
         html += `<div class="card ${have ? '' : 'locked'}" style="padding:8px"><div class="row" style="gap:8px;width:100%"><span class="em" style="font-size:30px">${ITEMS[it].icon}</span>
-          <div style="flex:1;text-align:left"><div class="nm" style="font-size:13px">${ITEMS[it].name}</div><div class="muted" style="font-size:11px">have ${have} · ${COIN}${each} each</div></div></div>
+          <div style="flex:1;text-align:left"><div class="nm" style="font-size:13px">${ITEMS[it].name}</div><div class="muted" style="font-size:11px">have ${have} · ${tkS(each)} each</div></div></div>
           <div class="row" style="gap:6px"><button class="btn btn-sm ${have ? 'btn-green' : 'btn-grey'}" data-act="bizAdd" data-item="${it}" data-n="1">+1</button>
           <button class="btn btn-sm ${have >= 2 ? 'btn-green' : 'btn-grey'}" data-act="bizAdd" data-item="${it}" data-n="5">+5</button></div></div>`;
       }
@@ -195,7 +195,7 @@ Object.assign(UI, {
           <div class="row between"><span class="nm">${a.name}</span><span class="stars">${stars}</span></div>
           <div class="tip">${st.done ? 'Completed — legendary!' : `Reach ${fmt(st.target)} ${a.what}`}</div>
           ${st.done ? '' : `<div class="bar"><i style="width:${Math.min(100, st.v / st.target * 100)}%"></i><span>${fmt(Math.min(st.v, st.target))} / ${fmt(st.target)}</span></div>
-          <div class="row wrap" style="gap:4px"><span class="chip">${COIN}${rw.coins}</span><span class="chip">💎${rw.gems}</span></div>`}</div>
+          <div class="row wrap" style="gap:4px"><span class="chip">${tkS(rw.coins)}</span><span class="chip">💎${rw.gems}</span></div>`}</div>
           ${st.claimable ? `<button class="btn btn-gold btn-sm" data-act="claimAch" data-id="${a.id}">Claim</button>` : ''}</div>`;
       }
       return html;

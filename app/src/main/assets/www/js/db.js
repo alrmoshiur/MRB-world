@@ -137,7 +137,24 @@ const Cloud = {
       wealthClass: Life.wealthClass ? Life.wealthClass(p).name : null, netWorth: Life.netWorth ? Math.round(Life.netWorth(p)) : Math.round(p.bal),
       vehicle: p.car ? VEHICLES[p.car.m].name : null, traits: p.tr ? p.tr.join('/') : null,
       wish: p.dead == null && Life.wish ? Life.wish(p).t : null, activity: p.dead == null && Life.activity ? Life.activity(p).t : null, mood: p.dead == null && Life.mood ? Life.mood(p) : null,
+      ...this.money(p),
       sim: { tr: p.tr || null, car: p.car || null, cls: p.cls ?? null, rej: p.rej || null, spent: Math.round(p.spent || 0), life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, mv: p.mv ?? null, ev: p.ev.slice(-15) },
+    };
+  },
+  /* money & land in taka for the online database (internal units stay in balance/netWorth) */
+  money(p) {
+    if (!window.Land || !window.Gov) return {};
+    const m = Life.month();
+    if (this._rankM !== m) {
+      this._rankM = m;
+      this._rank = new Map(Life.living.filter(x => Life.ageM(x) >= 216).sort((a, b) => Life.netWorth(b) - Life.netWorth(a)).map((x, i) => [x.id, i + 1]));
+    }
+    const h = Land.holding(p);
+    const T = v => Math.round((v || 0) * TK_SCALE);
+    return {
+      cashTaka: T(p.bal), netWorthTaka: T(Life.netWorth(p)), monthlyPayTaka: p.dead == null && p.job ? T(Life.wageFor(p) / 12) : 0,
+      employer: p.dead == null ? Life.employerName(p) || null : null, landTiles: h.tiles, landUnbuilt: h.vacant, landForSale: h.sale,
+      landValueTaka: T(h.vacant * Life.landPrice()), wealthRank: this._rank.get(p.id) || null, benefitsTaka: T(p.ben || 0),
     };
   },
   coreState() {
@@ -155,6 +172,9 @@ const Cloud = {
       wealth: Math.round(sm.wealth), taxPerMin: Math.round(Life.taxPerMin()), happiness: Game.happiness(),
       townHall: Game.thInfo().name, stats: Game.s.life.stats, updatedAt: Date.now(),
       cars: Life.living.filter(p => p.car).length, enterprises: Game.s.buildings.filter(b => b.priv).length,
+      ...(window.Gov ? { treasuryTaka: Math.round(Game.s.coins * TK_SCALE), taxRates: Gov.g.r, landPriceTaka: Math.round(Life.landPrice() * TK_SCALE),
+        budgetThisYear: { income: Math.round(Gov.sum(Gov.g.y.in) * TK_SCALE), spending: Math.round(Gov.sum(Gov.g.y.out) * TK_SCALE) },
+        selfEmployed: Life.living.filter(p => p.job === 'self').length, privateLandTiles: [...Land.counts().values()].reduce((a, e) => a + e.tiles, 0) } : {}),
     };
   },
   enterprisesList() {
@@ -165,12 +185,12 @@ const Cloud = {
     }));
   },
   permitsList() {
-    return (Game.s.life.permits || []).slice(0, 80).map(a => ({ id: a.id, by: a.by, applicant: Life.name(Life.get(a.by)), type: a.kind === 'expand' ? 'Land expansion' : a.kind === 'road' ? 'New street' : BUILDINGS[a.type].name, name: a.name,
+    return (Game.s.life.permits || []).slice(0, 80).map(a => ({ id: a.id, by: a.by, applicant: Life.name(Life.get(a.by)), type: a.kind === 'expand' ? 'Land expansion' : a.kind === 'road' ? 'New street' : (a.kind === 'public' ? 'Public ' : '') + BUILDINGS[a.type].name, name: a.name,
       investment: a.inv, jobs: a.jobs, applied: Life.dateStr(a.m), status: a.st }));
   },
   properties() {
     return Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house').map(b => ({
-      id: b.id, type: BUILDINGS[b.type].name, owner: b.owner ? Life.name(Life.get(b.owner)) : 'Town (rental)', ownerId: b.owner || null,
+      id: b.id, type: BUILDINGS[b.type].name, owner: b.owner ? Life.name(Life.get(b.owner)) : 'State (rental)', ownerId: b.owner || null,
       value: Math.round(b.value || 0), forSale: b.forSale || 0, residents: Life.residentsOf(b).length, capacity: Life.capacity(b),
     }));
   },

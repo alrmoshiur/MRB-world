@@ -8,26 +8,29 @@ Object.assign(UI, {
       const all = Game.s.life.permits || [];
       const pend = all.filter(a => a.st === 'pending');
       let h = `<div class="card" style="flex-direction:row;gap:10px;text-align:left;margin-bottom:10px"><div class="ic" style="font-size:30px;height:auto">🏛️</div>
-        <div style="flex:1"><div class="nm">Citizens ask your permission to build</div><div class="muted" style="font-size:12px">Citizens pay for everything from their own bank accounts: businesses, factories, schools, clinics, new streets and even new land. Approved projects are <b>privately owned</b> and earn their owner money (15% business tax goes to you). If you don't decide within <b>30 minutes</b>, a permit is approved automatically. Buildings you build yourself belong to the government.</div></div></div>`;
-      if (!pend.length) h += '<p class="muted" style="text-align:center;margin:16px 0">No applications waiting. Ambitious citizens apply when they have saved enough money.</p>';
+        <div style="flex:1"><div class="nm">Citizens ask your permission to build</div><div class="muted" style="font-size:12px">Citizens first buy the land, then ask to build on it with their own money: businesses, factories, schools, clinics, new streets and even new land. Approved projects are <b>privately owned</b> and pay taxes to the state. Citizens also ask for <b>public buildings</b> paid by the treasury. If you don't decide within <b>30 minutes</b>, a permit is approved automatically.</div></div></div>`;
+      if (!pend.length) h += '<p class="muted" style="text-align:center;margin:16px 0">No applications waiting. Citizens apply when they have saved enough money and found land.</p>';
       for (const a of pend) {
         const p = Life.get(a.by);
-        const dev = a.kind === 'road' || a.kind === 'expand';
+        const kind = a.kind || 'biz';
+        const dev = kind === 'road' || kind === 'expand';
         const d = dev ? null : BUILDINGS[a.type];
-        const youGet = a.kind === 'expand' ? Game.expandCost().coins : a.kind === 'road' ? 0 : Life.landPrice() * d.w * d.h + Life.permitFee(a.type);
         const left = Math.max(0, (a.m + AUTO_APPROVE_MONTHS - Life.month()) * LIFE.MONTH_MS / 60000);
-        const what = a.kind === 'road' ? `New street · ${a.tiles.length} road tiles` : a.kind === 'expand' ? 'Land expansion + streets' : d.name;
-        const pic = dev ? `<div class="em" style="font-size:44px;width:70px;text-align:center">${a.kind === 'road' ? '🛣️' : '🌳'}</div>` : `<img src="${this.thumb(a.type)}" style="width:70px;height:56px;object-fit:contain">`;
+        const what = kind === 'road' ? `New street · ${a.tiles.length} road tiles` : kind === 'expand' ? 'Buys forest land, lays streets, sells plots' : kind === 'public' ? `Public ${d.name.toLowerCase()} · paid by the treasury` : `${d.name} on ${p ? p.fn + "'s" : 'their'} own land`;
+        const pic = dev ? `<div class="em" style="font-size:44px;width:70px;text-align:center">${kind === 'road' ? '🛣️' : '🌳'}</div>` : `<img src="${this.thumb(a.type)}" style="width:70px;height:56px;object-fit:contain">`;
+        const chips = kind === 'public'
+          ? `<span class="chip ${Game.s.coins >= a.inv ? 'ok' : 'bad'}">🏛️ Treasury pays ${tkS(a.inv)} (has ${tkS(Game.s.coins)})</span>${a.jobs ? `<span class="chip">💼 ${a.jobs} state jobs</span>` : ''}`
+          : `<span class="chip">💰 Their money ${tkS(a.inv)}</span>${kind === 'biz' ? `<span class="chip ok">🗺️ Land owned${a.land ? ` (bought for ${tkS(a.land)})` : ''}</span>` : ''}${a.jobs ? `<span class="chip">💼 ${a.jobs} new jobs</span>` : ''}
+            <span class="chip ok">${kind === 'expand' ? `State gets ${tkS(Game.expandCost().coins)} for the land` : kind === 'road' ? 'Free for the state' : `Permit fee ${tkS(Life.permitFee(a.type))} + taxes`}</span>${p ? `<span class="chip">${this.wealthChip(p)}</span>` : ''}`;
         h += `<div class="card permit" style="text-align:left;align-items:stretch;gap:6px;margin-bottom:10px">
           <div class="row" style="gap:10px">${pic}
           <div style="flex:1;min-width:0"><div class="nm">${esc(a.name)}</div><div class="muted" style="font-size:12px">${what} · applied ${Life.dateStr(a.m)}</div>
           ${p ? this.chipP(p.id) : ''}</div></div>
-          <div class="row wrap" style="gap:4px"><span class="chip">💰 Their money ${COIN}${fmt(a.inv)}</span>${a.jobs ? `<span class="chip">💼 ${a.jobs} new jobs</span>` : ''}
-          <span class="chip ok">${youGet ? `Town gets ${COIN}${fmt(youGet)}` : 'Free for the town'}</span>${p ? `<span class="chip">${this.wealthChip(p)}</span>` : ''}
+          <div class="row wrap" style="gap:4px">${chips}
           <span class="chip">⏳ Auto-approves in ${Math.ceil(left)} min</span></div>
-          ${p ? `<div class="muted" style="font-size:12px">“${esc(this.pitch(p, a))}”</div>` : ''}
+          ${p ? `<div class="muted" style="font-size:12px">“${esc(a.kind === 'public' ? (a.why0 || 'The town needs it') + '. Please build it for all of us.' : this.pitch(p, a))}”</div>` : ''}
           <div class="row" style="gap:8px;justify-content:flex-end">
-            ${a.gx != null ? `<button class="btn btn-sm btn-grey" data-act="${dev ? 'permitArea' : 'permitShow'}" data-id="${a.id}">📍 Site</button>` : ''}
+            ${a.gx != null || dev ? `<button class="btn btn-sm btn-grey" data-act="${dev ? 'permitArea' : 'permitShow'}" data-id="${a.id}">📍 Site</button>` : ''}
             <button class="btn btn-sm btn-red" data-act="permitNo" data-id="${a.id}">Reject</button>
             <button class="btn btn-sm btn-green" data-act="permitYes" data-id="${a.id}">Approve</button></div></div>`;
       }
@@ -35,7 +38,7 @@ Object.assign(UI, {
       if (ents.length) {
         h += `<div class="section-title">🏢 Private enterprises (${ents.length})</div>`;
         h += ents.map(b => `<button class="prow" data-act="ent" data-id="${b.id}"><span class="pe"><img src="${this.thumb(b.type)}" style="width:34px;height:28px;object-fit:contain"></span>
-          <span class="pn"><b>${esc(b.ent.name)}</b><small>${b.cons !== undefined ? '🚧 Under construction' : `${(Life.workers.get(b.id) || []).length} people · profit ${COIN}${fmt(b.ent.prof || 0)}/yr`}</small></span><span class="pb">${COIN}${fmt(b.ent.value || 0)}</span></button>`).join('');
+          <span class="pn"><b>${esc(b.ent.name)}</b><small>${b.cons !== undefined ? '🚧 Under construction' : `${(Life.workers.get(b.id) || []).length} people · profit ${tkS(b.ent.prof || 0)}/yr`}</small></span><span class="pb">${tkS(b.ent.value || 0)}</span></button>`).join('');
       }
       const past = all.filter(a => a.st !== 'pending').slice(0, 20);
       if (past.length) h += `<div class="section-title">🗂️ Decisions</div>` + past.map(a => `<div class="news"><span class="ni">${{ approved: '✅', rejected: '❌', expired: '⌛' }[a.st]}</span><div><small>${Life.dateStr(a.decided || a.m)}</small><div>${esc(a.name)} — ${a.st}</div></div></div>`).join('');
@@ -47,8 +50,8 @@ Object.assign(UI, {
     const lines = [
       `I've saved for years. ${a.name} will give ${a.jobs} neighbours a job!`,
       a.kind === 'expand' ? `I will turn that forest into a neighbourhood with streets and plots for families.` : a.kind === 'road' ? `A new street will open land for ${Math.floor(a.tiles.length / 2)} new homes.` : `Our town needs a ${BUILDINGS[a.type].name.toLowerCase()}. I know this trade well.`,
-      `Please, Mayor — this is my dream. I'll pay my taxes on time.`,
-      `With your permission I'll invest ${fmt(a.inv)} coins in our town.`,
+      `I already bought the land. Please let me build — I'll pay my taxes on time.`,
+      `With your permission I'll invest ${tk(a.inv)} of my own money in our town.`,
     ];
     return lines[(p.id + (t[0] > 75 ? 1 : 0) + (t[3] > 70 ? 2 : 0)) % lines.length];
   },
@@ -62,11 +65,11 @@ Object.assign(UI, {
       let h = this.nav.length ? `<button class="btn btn-grey btn-sm" data-act="navBack" style="margin-bottom:8px">‹ Back</button>` : '';
       h += `<div class="card office-hero"><img src="${this.thumb(b.type)}" class="th-img" alt=""><div class="body">
         <div class="nm">${esc(e.name || BUILDINGS[b.type].name)}</div><div class="muted">🏢 Private ${BUILDINGS[b.type].name} · founded ${Life.dateStr(e.founded || 0)}</div>
-        <div class="row wrap" style="gap:4px;margin-top:4px"><span class="chip">💎 Value ${COIN}${fmt(e.value || 0)}</span><span class="chip">💰 Invested ${COIN}${fmt(e.invest || 0)}</span></div></div></div>`;
+        <div class="row wrap" style="gap:4px;margin-top:4px"><span class="chip">💎 Value ${tkS(e.value || 0)}</span><span class="chip">💰 Invested ${tkS(e.invest || 0)}</span></div></div></div>`;
       h += `<div class="section-title">👔 Owner</div><div class="row wrap" style="gap:4px">${o ? this.chipP(o.id) : '—'}</div>`;
       h += `<div class="section-title">📊 Last year</div><div class="grid sm">
-        <div class="card"><div class="nm">${COIN}${fmt(e.rev || 0)}</div><div class="ds">Revenue</div></div>
-        <div class="card"><div class="nm" style="color:${(e.prof || 0) < 0 ? 'var(--red)' : 'var(--green-dark)'}">${COIN}${fmt(e.prof || 0)}</div><div class="ds">Profit after tax</div></div>
+        <div class="card"><div class="nm">${tkS(e.rev || 0)}</div><div class="ds">Revenue</div></div>
+        <div class="card"><div class="nm" style="color:${(e.prof || 0) < 0 ? 'var(--red)' : 'var(--green-dark)'}">${tkS(e.prof || 0)}</div><div class="ds">Profit after tax</div></div>
         <div class="card"><div class="nm">${staff.length}/${JOBS[b.type] ? Math.floor(JOBS[b.type][0]) : 0}</div><div class="ds">Employees</div></div>
         <div class="card"><div class="nm">×${(e.wm || 1).toFixed(2)}</div><div class="ds">Pay vs. town rate</div></div></div>`;
       if (b.type === 'farmplot' && e.crop) h += `<div class="card" style="margin-top:10px;flex-direction:row;gap:8px"><span class="em" style="font-size:28px">${ITEMS[e.crop].icon}</span><span>Growing ${ITEMS[e.crop].name} for the town market</span></div>`;
@@ -78,7 +81,7 @@ Object.assign(UI, {
   personRow(p) {
     return `<button class="prow ${p.dead != null ? 'dead' : ''}" data-act="cit" data-id="${p.id}"><span class="pe">${this.personEmoji(p)}</span>
       <span class="pn"><b>${esc(Life.name(p))}</b><small>${Life.age(p)} yrs · ${esc(this.statusLine(p))} · ${Life.wealthClass(p).icon}</small></span>
-      <span class="pb">${p.dead == null ? `${COIN}${fmt(p.bal)}` : ''}</span></button>`;
+      <span class="pb">${p.dead == null ? `${tkS(p.bal)}` : ''}</span></button>`;
   },
 
   /* extra profile sections (inserted at the top of every citizen profile) */
@@ -94,7 +97,7 @@ Object.assign(UI, {
         <div class="frow"><span>Now</span><b>${act.i} ${esc(act.t)}</b></div>
         <div class="frow"><span>Wish</span><b>${wi.i} ${esc(wi.t)}</b></div>
         <div class="frow"><span>Mood</span><b>${face} ${mood}%</b></div>
-        <div class="frow"><span>Class</span><b>${cls.icon} ${cls.name} · net worth ${COIN}${fmt(Life.netWorth(p))}</b></div>
+        <div class="frow"><span>Class</span><b>${cls.icon} ${cls.name} · net worth ${tkS(Life.netWorth(p))}</b></div>
         ${p.car ? `<div class="frow"><span>Vehicle</span><b>🚗 ${VEHICLES[p.car.m].name} (since ${Life.yearOf(p.car.y)})</b></div>` : ''}</div>`;
     }
     h += `<div class="section-title">🧠 Personality</div><div class="card traits" style="text-align:left;align-items:stretch;gap:5px">${TRAITS.map((t, i) => `<div class="trait"><span>${t}</span><div class="bar"><i style="width:${p.tr[i]}%"></i><span>${p.tr[i]}</span></div></div>`).join('')}</div>`;
@@ -131,7 +134,7 @@ Object.assign(UI.acts, {
   permitNo(d) {
     const a = (Game.s.life.permits || []).find(x => x.id === +d.id);
     if (!a) return;
-    UI.confirm('Reject this permit?', `${Life.name(Life.get(a.by))} will be disappointed and may not apply again for a few years.`, 'Reject', () => { Life.reject(a); Audio2.play('close'); UI.openPermits(); UI.updateHUD(); });
+    UI.confirm('Reject this permit?', `${Life.name(Life.get(a.by))} will be disappointed and may not apply again for a few years.${a.kind === 'biz' ? ' They keep the land they bought.' : ''}`, 'Reject', () => { Life.reject(a); Audio2.play('close'); UI.openPermits(); UI.updateHUD(); });
   },
   permitShow(d) {
     const a = (Game.s.life.permits || []).find(x => x.id === +d.id);

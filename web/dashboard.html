@@ -63,6 +63,8 @@
 </main>
 <dialog id="dlg"></dialog>
 <script>
+const TK = v => '৳' + Math.round(v || 0).toLocaleString('en-IN');
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let cfg = {}, token = null, tokenExp = 0, data = { citizens: {}, meta: null, news: {} }, sort = 'age';
@@ -97,14 +99,14 @@ function render() {
   const m = data.meta;
   $('town').textContent = m.town; $('date').textContent = m.date;
   const st = [['👥', m.population, 'Living citizens'], ['👨', m.men, 'Men'], ['👩', m.women, 'Women'], ['🧒', m.children, 'Children'], ['👴', m.seniors, 'Seniors'],
-    ['💍', m.couples, 'Couples'], ['💼', m.employed, 'Employed'], ['🏚️', m.homeless, 'Homeless'], ['⚰️', m.deceased, 'Deceased'], ['💰', m.wealth.toLocaleString(), 'Citizens’ savings'],
-    ['🏛️', m.taxPerMin + '/min', 'Tax income'], ['😄', m.happiness + '%', 'Happiness'], ['👶', m.stats.births, 'Births'], ['💒', m.stats.marriages, 'Marriages'],
+    ['💍', m.couples, 'Couples'], ['💼', m.employed, 'Employed'], ['🏚️', m.homeless, 'Homeless'], ['⚰️', m.deceased, 'Deceased'], ['💰', m.treasuryTaka != null ? TK(m.wealth * 250) : m.wealth.toLocaleString(), 'Citizens’ savings'], ...(m.treasuryTaka != null ? [['🏛️', TK(m.treasuryTaka), 'Treasury'], ['🗺️', m.privateLandTiles, 'Private land tiles'], ['🛒', m.selfEmployed, 'Self-employed']] : []),
+    ['🧾', m.treasuryTaka != null ? TK(m.taxPerMin * 250) + '/min' : m.taxPerMin + '/min', 'Tax income'], ['😄', m.happiness + '%', 'Happiness'], ['👶', m.stats.births, 'Births'], ['💒', m.stats.marriages, 'Marriages'],
     ['🚗', m.cars ?? '–', 'Cars'], ['🏢', m.enterprises ?? '–', 'Enterprises']];
   $('stats').innerHTML = st.map(([i, v, n]) => `<div class="card stat">${i}<b>${v}</b><span>${n}</span></div>`).join('');
   const q = $('q').value.toLowerCase(), f = $('f').value;
   let rows = Object.entries(data.citizens).filter(([, c]) => (f === 'all' || (f === 'alive') === c.alive) && (!q || c.name.toLowerCase().includes(q)));
   rows.sort(([, a], [, b]) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'job' ? String(a.job || '').localeCompare(String(b.job || '')) : sort === 'balance' ? (b.netWorth ?? b.balance) - (a.netWorth ?? a.balance) : sort === 'cls' ? String(a.wealthClass || '').localeCompare(String(b.wealthClass || '')) : b.age - a.age);
-  $('rows').innerHTML = rows.slice(0, 800).map(([id, c]) => `<tr class="p ${c.alive ? '' : 'dead'}" data-id="${id}"><td>${c.gender === 'male' ? '♂' : '♀'} ${esc(c.name)}</td><td>${c.age}</td><td>${esc(c.wealthClass || '')}</td><td>${esc(c.job || '—')}</td><td style="font-size:12px;color:var(--soft)">${esc(c.activity || '')}</td><td>${(c.netWorth ?? c.balance ?? 0).toLocaleString()}</td></tr>`).join('');
+  $('rows').innerHTML = rows.slice(0, 800).map(([id, c]) => `<tr class="p ${c.alive ? '' : 'dead'}" data-id="${id}"><td>${c.gender === 'male' ? '♂' : '♀'} ${esc(c.name)}</td><td>${c.age}</td><td>${esc(c.wealthClass || '')}</td><td>${esc(c.job || '—')}</td><td style="font-size:12px;color:var(--soft)">${esc(c.activity || '')}</td><td>${c.netWorthTaka != null ? TK(c.netWorthTaka) : (c.netWorth ?? c.balance ?? 0).toLocaleString()}</td></tr>`).join('');
   $('ents').innerHTML = (data.ents || []).sort((a, b) => b.value - a.value).map(e => `<div><small>${esc(e.type)} · ${e.employees} staff · profit ${(e.profit || 0).toLocaleString()}/yr</small>${esc(e.name)} — <a class="pl" data-id="${e.ownerId}">${esc(e.owner)}</a></div>`).join('') || '<div><small>None yet</small></div>';
   $('news').innerHTML = Object.values(data.news).reverse().slice(0, 60).map(n => `<div><small>${esc(n.date)}</small>${esc(n.text)}</div>`).join('');
 }
@@ -112,9 +114,9 @@ function person(id) {
   const c = data.citizens[id]; if (!c) return;
   const link = x => x && data.citizens[x] ? `<a class="pl" data-id="${x}">${esc(data.citizens[x].name)}</a>` : '—';
   $('dlg').innerHTML = `<h2 style="margin:0 0 4px">${esc(c.name)}</h2><p style="margin:0 0 12px;color:var(--soft)">${c.gender} · ${c.alive ? c.age + ' years old' : 'died ' + esc(c.died) + ' aged ' + c.age} · born ${esc(c.born)}</p>
-    <div class="kv">${c.alive ? `<span>Now</span><div>${esc(c.activity || '')}</div><span>Wish</span><div>${esc(c.wish || '')}</div><span>Mood</span><div>${c.mood ?? '–'}%</div><span>Class</span><div>${esc(c.wealthClass || '')} · net worth ${(c.netWorth || 0).toLocaleString()}</div><span>Vehicle</span><div>${esc(c.vehicle || '—')}</div><span>Personality</span><div>${esc(c.traits || '')} <small style="color:var(--soft)">(ambition/thrift/intelligence/sociability/risk)</small></div>` : ''}<span>Spouse</span><div>${link(c.spouse)}</div><span>Father</span><div>${link(c.father)}</div><span>Mother</span><div>${link(c.mother)}</div>
+    <div class="kv">${c.alive ? `<span>Now</span><div>${esc(c.activity || '')}</div><span>Wish</span><div>${esc(c.wish || '')}</div><span>Mood</span><div>${c.mood ?? '–'}%</div><span>Class</span><div>${esc(c.wealthClass || '')} · net worth ${c.netWorthTaka != null ? TK(c.netWorthTaka) : (c.netWorth || 0).toLocaleString()}${c.wealthRank ? ` · rank #${c.wealthRank}` : ''}</div>${c.landTiles != null ? `<span>Land</span><div>${c.landTiles} tiles (${c.landUnbuilt || 0} unbuilt, ${c.landForSale || 0} for sale) · ${TK(c.landValueTaka)}</div><span>Pay</span><div>${c.monthlyPayTaka ? TK(c.monthlyPayTaka) + '/month · ' + esc(c.employer || '') : '—'}</div>` : ''}<span>Vehicle</span><div>${esc(c.vehicle || '—')}</div><span>Personality</span><div>${esc(c.traits || '')} <small style="color:var(--soft)">(ambition/thrift/intelligence/sociability/risk)</small></div>` : ''}<span>Spouse</span><div>${link(c.spouse)}</div><span>Father</span><div>${link(c.father)}</div><span>Mother</span><div>${link(c.mother)}</div>
     <span>Children</span><div>${(c.children || []).map(link).join(' ') || '—'}</div><span>Job</span><div>${esc(c.job || '—')}</div><span>Education</span><div>${esc(c.education)}</div>
-    <span>Bank account</span><div>${esc(c.account)}</div><span>Balance</span><div>${(c.balance || 0).toLocaleString()} coins</div><span>Earned</span><div>${(c.earned || 0).toLocaleString()}</div>
+    <span>Bank account</span><div>${esc(c.account)}</div><span>Balance</span><div>${c.cashTaka != null ? TK(c.cashTaka) : (c.balance || 0).toLocaleString()}</div><span>Earned</span><div>${(c.earned || 0).toLocaleString()}</div>
     <span>Taxes paid</span><div>${(c.taxPaid || 0).toLocaleString()}</div><span>Home</span><div>${esc(c.home || '—')}</div></div>
     ${c.sim && c.sim.ev ? `<h3>Life story</h3>${list(c.sim.ev).reverse().map(([, e]) => `<div style="font-size:13px;padding:3px 0">• ${esc(e[1])}</div>`).join('')}` : ''}
     <p style="text-align:right"><button onclick="dlg.close()">Close</button></p>`;

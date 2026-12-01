@@ -27,7 +27,7 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 $CFG = require __DIR__ . '/config.php';
 session_name('mrbadmin');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
@@ -92,7 +92,10 @@ function install(): void {
         // v2 columns (added to older installs)
         $have = array_column($pdo->query('SHOW COLUMNS FROM mrb_citizens')->fetchAll(), 'Field');
         $add = ['wealth_class' => 'VARCHAR(20) NULL', 'net_worth' => 'BIGINT NOT NULL DEFAULT 0', 'vehicle' => 'VARCHAR(30) NULL',
-                'traits' => 'VARCHAR(40) NULL', 'wish' => 'VARCHAR(120) NULL', 'activity' => 'VARCHAR(120) NULL', 'mood' => 'INT NULL'];
+                'traits' => 'VARCHAR(40) NULL', 'wish' => 'VARCHAR(120) NULL', 'activity' => 'VARCHAR(120) NULL', 'mood' => 'INT NULL',
+                // v3: money in taka, land ownership, wealth rank
+                'cash_taka' => 'BIGINT NOT NULL DEFAULT 0', 'net_worth_taka' => 'BIGINT NOT NULL DEFAULT 0', 'monthly_pay_taka' => 'BIGINT NOT NULL DEFAULT 0',
+                'employer' => 'VARCHAR(60) NULL', 'land_tiles' => 'INT NOT NULL DEFAULT 0', 'land_value_taka' => 'BIGINT NOT NULL DEFAULT 0', 'wealth_rank' => 'INT NULL'];
         foreach ($add as $col => $def) if (!in_array($col, $have, true)) $pdo->exec("ALTER TABLE mrb_citizens ADD COLUMN $col $def");
     } catch (PDOException $e) {
         fail('Could not create tables: ' . $e->getMessage(), 500);
@@ -204,15 +207,18 @@ case 'sync': {
             $st = $pdo->prepare('INSERT INTO mrb_citizens
                 (town_id,cid,first_name,last_name,gender,born_month,born_label,died_month,died_label,age,alive,father_id,mother_id,spouse_id,children,
                  job,education,account_no,balance,earned,tax_paid,income_last_year,home,sim,updated_at,
-                 wealth_class,net_worth,vehicle,traits,wish,activity,mood)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                 wealth_class,net_worth,vehicle,traits,wish,activity,mood,
+                 cash_taka,net_worth_taka,monthly_pay_taka,employer,land_tiles,land_value_taka,wealth_rank)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE first_name=VALUES(first_name),last_name=VALUES(last_name),gender=VALUES(gender),born_month=VALUES(born_month),
                  born_label=VALUES(born_label),died_month=VALUES(died_month),died_label=VALUES(died_label),age=VALUES(age),alive=VALUES(alive),
                  father_id=VALUES(father_id),mother_id=VALUES(mother_id),spouse_id=VALUES(spouse_id),children=VALUES(children),job=VALUES(job),
                  education=VALUES(education),account_no=VALUES(account_no),balance=VALUES(balance),earned=VALUES(earned),tax_paid=VALUES(tax_paid),
                  income_last_year=VALUES(income_last_year),home=VALUES(home),sim=VALUES(sim),updated_at=VALUES(updated_at),
                  wealth_class=VALUES(wealth_class),net_worth=VALUES(net_worth),vehicle=VALUES(vehicle),traits=VALUES(traits),wish=VALUES(wish),
-                 activity=VALUES(activity),mood=VALUES(mood)');
+                 activity=VALUES(activity),mood=VALUES(mood),cash_taka=VALUES(cash_taka),net_worth_taka=VALUES(net_worth_taka),
+                 monthly_pay_taka=VALUES(monthly_pay_taka),employer=VALUES(employer),land_tiles=VALUES(land_tiles),land_value_taka=VALUES(land_value_taka),
+                 wealth_rank=VALUES(wealth_rank)');
             foreach ($d['citizens'] as $c) {
                 if (!is_array($c) || !isset($c['id'])) continue;
                 $st->execute([$town, i($c['id']), s($c['first'] ?? '', 40), s($c['last'] ?? '', 40), ($c['gender'] ?? '') === 'male' ? 'male' : 'female',
@@ -222,7 +228,9 @@ case 'sync': {
                     i($c['balance'] ?? 0), i($c['earned'] ?? 0), i($c['taxPaid'] ?? 0), i($c['incomeLastYear'] ?? 0), s($c['home'] ?? null, 40),
                     json_encode($c['sim'] ?? null, JSON_UNESCAPED_UNICODE), $now,
                     s($c['wealthClass'] ?? null, 20), i($c['netWorth'] ?? 0), s($c['vehicle'] ?? null, 30), s($c['traits'] ?? null, 40),
-                    s($c['wish'] ?? null, 120), s($c['activity'] ?? null, 120), i($c['mood'] ?? null)]);
+                    s($c['wish'] ?? null, 120), s($c['activity'] ?? null, 120), i($c['mood'] ?? null),
+                    i($c['cashTaka'] ?? 0), i($c['netWorthTaka'] ?? 0), i($c['monthlyPayTaka'] ?? 0), s($c['employer'] ?? null, 60),
+                    i($c['landTiles'] ?? 0), i($c['landValueTaka'] ?? 0), i($c['wealthRank'] ?? null)]);
                 $n++;
             }
         }
@@ -282,12 +290,13 @@ case 'citizens': {
     $f = $_GET['filter'] ?? 'alive';
     if ($f === 'alive') $where[] = 'alive = 1'; elseif ($f === 'dead') $where[] = 'alive = 0';
     if (!empty($_GET['q'])) { $where[] = "(CONCAT(first_name,' ',last_name) LIKE ? OR account_no LIKE ?)"; $q = '%' . $_GET['q'] . '%'; $args[] = $q; $args[] = $q; }
-    $order = ['age' => 'born_month ASC', 'young' => 'born_month DESC', 'name' => 'last_name, first_name', 'balance' => 'balance DESC', 'wealth' => 'net_worth DESC'][$_GET['sort'] ?? 'age'] ?? 'born_month ASC';
+    $order = ['age' => 'born_month ASC', 'young' => 'born_month DESC', 'name' => 'last_name, first_name', 'balance' => 'balance DESC', 'wealth' => 'net_worth DESC', 'land' => 'land_tiles DESC', 'rank' => 'wealth_rank IS NULL, wealth_rank ASC'][$_GET['sort'] ?? 'age'] ?? 'born_month ASC';
     $limit = max(1, min(5000, (int)($_GET['limit'] ?? 500)));
     $offset = max(0, (int)($_GET['offset'] ?? 0));
     $st = db()->prepare('SELECT cid id, first_name first, last_name last, gender, born_label born, died_label died, age, alive, father_id father, mother_id mother,
         spouse_id spouse, job, education, account_no account, balance, earned, tax_paid taxPaid, income_last_year incomeLastYear, home,
-        wealth_class wealthClass, net_worth netWorth, vehicle, wish, activity, mood
+        wealth_class wealthClass, net_worth netWorth, vehicle, wish, activity, mood,
+        cash_taka cashTaka, net_worth_taka netWorthTaka, monthly_pay_taka monthlyPayTaka, employer, land_tiles landTiles, land_value_taka landValueTaka, wealth_rank wealthRank
         FROM mrb_citizens WHERE ' . implode(' AND ', $where) . " ORDER BY $order LIMIT $limit OFFSET $offset");
     $st->execute($args);
     out(['ok' => true, 'citizens' => $st->fetchAll()]);

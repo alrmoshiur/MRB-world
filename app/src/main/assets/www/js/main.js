@@ -63,7 +63,7 @@ const MRB = {
 
     this.booted = true;
     playBtn.classList.remove('disabled');
-    note.textContent = isNew ? 'A new island awaits!' : `Welcome back to ${Game.s.town || 'your town'}! · ${Life.livingCount} citizens · ${Life.dateStr(Life.month())}`;
+    note.textContent = isNew ? 'A new town of real people awaits!' : `Welcome back to ${Game.s.town || 'your town'}! · ${Life.livingCount} citizens · ${Life.dateStr(Life.month())}`;
     const play = () => this.start(isNew);
     playBtn.onclick = play;
     document.getElementById('title').addEventListener('click', e => { if (e.target.id !== 'btn-play') play(); });
@@ -80,19 +80,15 @@ const MRB = {
       UI._afterName = () => {
         if (!Game.s.life.founded) Game.s.life.founded = Game.s.town;
         this.showFounders(() => {
-          UI.toast('Tap the golden wheat to harvest it!', '🌾');
-          const f = Game.s.buildings.find(b => b.type === 'field' && b.crop);
-          if (f) Render.centerOn(f.gx + 1, f.gy);
-          setTimeout(() => { if (Game.dailyAvailable()) UI.openDaily(); }, 4000);
+          UI.toast('Watch your citizens live, work, buy land and build. You only approve, tax and help.', '🏛️');
+          const th = Game.townHall();
+          if (th) Render.centerOn(th.gx + 1, th.gy + 2);
         });
       };
       UI.askTownName(true);
     } else {
       if (this.founded) this.showFounders();
-      else if (!Game.s.seen6) { Game.s.seen5 = Game.s.seen6 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
-      const ready = Game.s.buildings.filter(b => b.type === 'field' && Game.fieldState(b) === 'ready').length;
-      if (ready) UI.toast(`${ready} field${ready > 1 ? 's are' : ' is'} ready to harvest!`, '🌾');
-      if (Game.dailyAvailable()) setTimeout(() => UI.openDaily(), 700);
+      else if (!Game.s.seen7) { Game.s.seen5 = Game.s.seen6 = Game.s.seen7 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
     }
   },
 
@@ -103,9 +99,9 @@ const MRB = {
     if (fn) fn.txt = `${Life.listNames(ps)} founded ${Game.s.town || 'the town'}. A new story begins!`;
     UI._founderAfter = after;
     UI.showModal(`<div class="ribbon">Meet your founders</div>
-      <p>Every citizen of ${esc(Game.s.town || 'your town')} is a real person. These four will marry, raise families, work, pay taxes, buy land and build homes — all by themselves.</p>
+      <p>Every citizen of ${esc(Game.s.town || 'your town')} is a real person. These four will marry, raise families, work, pay taxes, buy land and build homes and businesses with their own money — all by themselves.</p>
       <div class="founders">${ps.map(p => `<button class="founder" data-act="founderOpen" data-id="${p.id}"><img src="${UI.portrait(p, 96)}" alt=""><b>${esc(p.fn)}</b><small>${esc(p.ln)} · ${Life.age(p)}</small></button>`).join('')}</div>
-      <p style="font-size:13px">⏳ 1 year = 6 minutes · adults at 20 (2 h) · life ≈ 80 years (8 h).<br>Your job as Mayor: build homes, jobs, roads and services.</p>
+      <p style="font-size:13px">⏳ 1 year = 6 minutes · adults at 20 (2 h) · life ≈ 80 years (8 h).<br>You are the government: approve or reject their plans, set taxes and help the poor from the treasury.</p>
       <div class="actions"><button class="btn btn-green btn-xl" data-act="foundersOk">Let's grow!</button></div>`, false);
   },
 

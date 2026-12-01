@@ -1,8 +1,20 @@
 # MRB World 🏡🌾
 
-A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
+A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v6.0.0.apk`](dist/MRB-World-v6.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v7.0.0.apk`](dist/MRB-World-v7.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 7.0: you are the government
+
+- **No more chores:** quests, daily gifts, orders, the barn, gems, XP and the edit button are gone. The HUD has four small buttons: 📋 Registry, 📝 Permits, 🏛️ Government and ⚙️ Settings. The town's level now follows its population.
+- **Land first:** every tile belongs to the state or to a citizen. Nobody builds anything without owning the land (or their spouse's or parents' land). Families buy plots from the state or from other citizens and then build. Land is inherited, taxed, and sold again when owners need money. Developers buy forest next to town, lay streets and sell the plots. Owned land is shown on the map with the owner's colour, boundary lines, name signs and "For sale" signs. Newly bought land is pegged out by a surveyor.
+- **Citizens build everything themselves:** homes, homes to rent out (landlords), farms, shops, factories, private schools and clinics, streets and new land. Businesses buy land first and then ask for a permit. Citizens also ask for public buildings (school, hospital, police, fire station, playground…), which the treasury pays for. You approve or reject; after 30 minutes a permit is approved automatically.
+- **Taka and a real treasury:** all money is shown in taka (৳, lakh and crore). The state collects income tax, business tax, VAT on every purchase, property tax, land tax on unbuilt land, stamp duty on land and house sales, permit fees and state rent. You can change every rate in Government › Taxes; high taxes make people unhappy.
+- **Salaries every month:** state employees are paid from the treasury, private employees by their employer, and the self-employed by their customers. Profiles show monthly pay, the employer and the last payday. People switch to better-paid jobs.
+- **Help for the poor:** Government › Welfare sets a monthly poverty allowance, old-age pension and child benefit, and can give one-time emergency aid to every poor adult.
+- **The informal economy:** people without a formal job work as construction workers, family farmers on their own land, street vendors, rickshaw pullers, tea-stall keepers or home tailors.
+- **Everyone visible at work:** builders on every site, state and family farmers planting, watering and harvesting (fields are farmed automatically), factory and shop staff with customers, vendors with fruit carts, tea stalls, rickshaws on the roads, tailors, cooking, laundry and sweeping at home, children playing, the elderly resting or reading, job seekers queuing at the Town Hall. People are drawn larger, think out loud in thought bubbles, and show their monthly pay. Only a few people walk on the roads.
+- **Wealth database:** Registry › Wealth ranks every adult by net worth (cash, land, homes, businesses, cars) with class bars, the Gini index and the share of the richest 10%. Registry › Land lists every landowner. Profiles show net worth, rank and land. The online database (Firebase and MySQL schema v3) stores cash, net worth and monthly pay in taka, land tiles, land value, employer and wealth rank.
 
 ## What's new in 6.0: citizens build the town
 

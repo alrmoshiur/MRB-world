@@ -20,7 +20,7 @@ Object.assign(Life, {
     if (owner && owner !== buyer && (!buyer || owner.id !== buyer.spouse)) {
       owner.bal += amount;
       owner.incY = (owner.incY || 0) + amount; owner.earned += amount;
-      this.addEv(owner, `Sold a plot for ${Math.round(amount)} coins`);
+      this.addEv(owner, `Sold a plot for ${tk(amount)}`);
       this.addLedger('land', buyer ? buyer.id : 'town', owner.id, amount, note || 'Plot');
     } else {
       Game.addCoins(amount);
@@ -118,7 +118,7 @@ Object.assign(Life, {
     for (const [x, y] of tiles) { const r = Game.makeBuilding('road', x, y); r.builtBy = p.id; Game.s.buildings.push(r); }
     Game.dirtyGrid = true;
     app.st = 'approved'; app.decided = this.month();
-    this.addEv(p, `Built ${app.name} (${tiles.length} tiles) for ${cost} coins`);
+    this.addEv(p, `Built ${app.name} (${tiles.length} tiles) for ${tk(cost)}`);
     this.addLedger('construction', p.id, 'builders', cost, app.name);
     this.addNews('approved', `${app.name} is open! Paid for by ${this.name(p)}. 🛣️`, [p.id]);
     this.buildIndex();
@@ -133,7 +133,7 @@ Object.assign(Life, {
     const s = Game.s;
     const idx = app.cy * CHUNKS + app.cx;
     p.bal -= price;
-    Game.addCoins(price);
+    Gov.collect('landSale', price);
     s.chunks[idx] = true;
     s.expansions++;
     s.landOwners = s.landOwners || {};
@@ -153,7 +153,7 @@ Object.assign(Life, {
       Game.dirtyGrid = true;
     }
     app.st = 'approved'; app.decided = this.month();
-    this.addEv(p, `Bought new land (${app.name}) for ${price} coins and built ${built} road tiles`);
+    this.addEv(p, `Bought new land (${app.name}) for ${tk(price)} and built ${built} road tiles`);
     this.addLedger('land', p.id, 'town', price, `${app.name}: new land`);
     this.addLedger('construction', p.id, 'builders', built * ROAD_TILE_COST, `${app.name}: streets`);
     this.addNews('approved', `${this.name(p)} opened up new land: ${app.name}! Families can now buy plots there. 🌳➡️🏘️`, [p.id]);
@@ -201,7 +201,7 @@ Object.assign(Life, {
             p.bal -= cost;
             for (const [x, y] of tiles) { const r = Game.makeBuilding('road', x, y); r.builtBy = p.id; Game.s.buildings.push(r); }
             Game.dirtyGrid = true;
-            this.addEv(p, `Paid ${cost} coins for an access road to the new ${BUILDINGS[app.type].name.toLowerCase()}`);
+            this.addEv(p, `Paid ${tk(cost)} for an access road to the new ${BUILDINGS[app.type].name.toLowerCase()}`);
             this.addLedger('construction', p.id, 'builders', cost, `Access road for ${app.name}`);
           }
         }

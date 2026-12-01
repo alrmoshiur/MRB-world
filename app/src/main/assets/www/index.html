@@ -13,37 +13,42 @@
 
   <!-- Top HUD -->
   <div id="hud-top">
-    <button id="lvl" class="hud-level" aria-label="Level and town">
+    <button id="lvl" class="hud-level" aria-label="Town">
       <div class="lvl-badge"><span class="lvl-star">★</span><b id="lvl-num">1</b><span id="clock" class="clock-ic">☀️</span></div>
       <div class="lvl-info">
         <div id="town-name" class="town-name">My Town</div>
-        <div class="xpbar"><i id="xp-fill"></i><span id="xp-text">0/40</span></div>
+        <div id="town-date" class="town-date">Jan 2025</div>
       </div>
     </button>
     <div class="hud-res">
       <button class="pill" id="pill-happy" aria-label="Happiness"><span class="pi" id="happy-face">🙂</span><b id="happy">50%</b></button>
       <button class="pill" id="pill-pop" aria-label="Citizens"><span class="pi">👥</span><b id="pop">0</b></button>
-      <button class="pill" id="pill-coins" aria-label="Coins"><span class="coin"></span><b id="coins">0</b><span class="plus">+</span></button>
-      <button class="pill" id="pill-gems" aria-label="Gems"><span class="pi">💎</span><b id="gems">0</b><span class="plus">+</span></button>
+      <button class="pill treasury" id="pill-coins" aria-label="Treasury"><span class="pi">🏛️</span><b id="coins">0</b></button>
     </div>
   </div>
 
-  <!-- Left column -->
+  <!-- Left: the few things a government does -->
   <div id="hud-left">
-    <button class="rbtn quest-btn" id="btn-quests"><span>📜</span><em>Quests</em><i class="badge" id="badge-quests"></i></button>
-    <div id="quest-mini" class="quest-mini"></div>
-    <button class="rbtn small" id="btn-ach"><span>🏆</span><em>Awards</em><i class="badge" id="badge-ach"></i></button>
+    <button class="rbtn small" id="btn-registry"><span>📋</span><em>Registry</em></button>
     <button class="rbtn small" id="btn-permits"><span>📝</span><em>Permits</em><i class="badge" id="badge-permits"></i></button>
-    <button class="rbtn small" id="btn-daily"><span>🎁</span><em>Gift</em><i class="badge dot" id="badge-daily"></i></button>
+    <button class="rbtn small" id="btn-gov"><span>🏛️</span><em>Govt</em></button>
     <button class="rbtn small" id="btn-settings"><span>⚙️</span><em>Settings</em><i class="cloud-dot" id="badge-cloud"></i></button>
   </div>
 
-  <!-- Bottom right buttons -->
-  <div id="hud-bottom">
-    <button class="rbtn" id="btn-edit"><span>✋</span><em>Edit</em></button>
-    <button class="rbtn" id="btn-barn"><span>📦</span><em>Barn</em><i class="mini-bar"><b id="barn-fill"></b></i></button>
-    <button class="rbtn" id="btn-orders"><span>📋</span><em>Orders</em><i class="badge" id="badge-orders"></i></button>
-    <button class="rbtn big shop" id="btn-shop"><span>🛒</span><em>Shop</em></button>
+  <!-- retired township controls (kept hidden so older code keeps working) -->
+  <div id="legacy" style="display:none">
+    <div class="xpbar"><i id="xp-fill"></i><span id="xp-text">0/40</span></div>
+    <button class="pill" id="pill-gems"><b id="gems">0</b></button>
+    <button id="btn-quests"><i class="badge" id="badge-quests"></i></button>
+    <div id="quest-mini" class="quest-mini"></div>
+    <button id="btn-ach"><i class="badge" id="badge-ach"></i></button>
+    <button id="btn-daily"><i class="badge dot" id="badge-daily"></i></button>
+    <div id="hud-bottom">
+      <button id="btn-edit"></button>
+      <button id="btn-barn"><i class="mini-bar"><b id="barn-fill"></b></i></button>
+      <button id="btn-orders"><i class="badge" id="badge-orders"></i></button>
+      <button id="btn-shop"></button>
+    </div>
   </div>
 
   <!-- Town news ticker -->
@@ -86,7 +91,7 @@
       <div class="logo">
         <div class="logo-top">MRB</div>
         <div class="logo-bot">WORLD</div>
-        <div class="logo-sub">Build · Farm · Grow</div>
+        <div class="logo-sub">A living society</div>
       </div>
       <div class="title-art">🏛️🏡🌾🐄🏪🌳</div>
       <button id="btn-play" class="btn btn-green btn-xl">Tap to Play</button>
@@ -102,6 +107,8 @@
 <script src="js/life.js"></script>
 <script src="js/life2.js"></script>
 <script src="js/life3.js"></script>
+<script src="js/gov.js"></script>
+<script src="js/land.js"></script>
 <script src="js/db.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/sprites2.js"></script>
@@ -111,12 +118,14 @@
 <script src="js/commute.js"></script>
 <script src="js/workers.js"></script>
 <script src="js/art3.js"></script>
+<script src="js/scene.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/ui2.js"></script>
 <script src="js/ui3.js"></script>
 <script src="js/ui4.js"></script>
 <script src="js/ui5.js"></script>
+<script src="js/ui6.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

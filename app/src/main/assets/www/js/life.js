@@ -49,7 +49,7 @@ const CITIZEN_HOUSES = ['cottage', 'cabin', 'bungalow', 'townhouse', 'villa', 'm
 // treasury grows from real taxes now, so give the Town Hall a bigger vault
 [1500, 4000, 9000, 18000, 36000].forEach((v, i) => { if (TOWNHALL[i]) TOWNHALL[i].treasury = v; });
 POLICIES.borders = { name: 'Open Borders', icon: '🧳', desc: 'Young immigrants move in when homes are free.' };
-POLICIES.welfare = { name: 'Child Benefit', icon: '🍼', desc: 'Town pays families 2 coins/month per child. Happier families.' };
+POLICIES.welfare = { name: 'Child Benefit', icon: '🍼', desc: 'The state pays families a monthly benefit per child. Happier families.' };
 for (const k in BUILDINGS) {
   const d = BUILDINGS[k];
   if (d.cat === 'house') d.desc = `Home for up to ${d.pop} people.`;
@@ -159,7 +159,7 @@ const Life = {
     for (const p of this.people.values()) {
       if (p.dead != null) continue;
       if (p.home && !this.bmap.has(p.home)) p.home = null;
-      if (p.job && p.job !== 'farm' && !this.bmap.has(p.job)) p.job = null;
+      if (p.job && p.job !== 'farm' && p.job !== 'self' && !this.bmap.has(p.job)) p.job = null;
       this.living.push(p);
       if (p.home) { let a = this.residents.get(p.home); if (!a) this.residents.set(p.home, a = []); a.push(p); }
       if (p.job) { let a = this.workers.get(p.job); if (!a) this.workers.set(p.job, a = []); a.push(p); }
@@ -230,10 +230,10 @@ const Life = {
     if (p.bal > 0) {
       if (heirs.length) {
         const share = p.bal / heirs.length;
-        for (const h of heirs) { h.bal += share; this.addEv(h, `Inherited ${Math.round(share)} coins from ${this.name(p)}`); }
+        for (const h of heirs) { h.bal += share; this.addEv(h, `Inherited ${tk(share)} from ${this.name(p)}`); }
         this.addLedger('inheritance', p.id, heirs.map(h => h.id).join(','), p.bal, `Estate of ${this.name(p)}`);
       } else {
-        Game.s.th.treasury = Math.min(Game.thInfo().treasury, Game.s.th.treasury + p.bal);
+        Gov.collect('estate', p.bal);
         this.addLedger('estate', p.id, 'town', p.bal, `Estate of ${this.name(p)} (no heirs) → treasury`);
       }
       p.bal = 0;
@@ -324,7 +324,7 @@ const Life = {
     return slots;
   },
   wageOf(type, edu) { const j = JOBS[type]; return j ? j[2] * (1 + 0.2 * Math.max(0, edu - j[3])) : 0; },
-  jobType(p) { if (!p.job) return null; if (p.job === 'farm') return 'field'; const b = this.bmap.get(p.job) || Game.s.buildings.find(x => x.id === p.job); return b ? b.type : null; },
+  jobType(p) { if (!p.job) return null; if (p.job === 'farm') return 'field'; if (p.job === 'self') return 'self'; const b = this.bmap.get(p.job) || Game.s.buildings.find(x => x.id === p.job); return b ? b.type : null; },
   jobTitle(p) { const t = this.jobType(p); return t ? JOBS[t][1] : null; },
   jobs() {
     const seekers = this.living.filter(p => !p.job && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
@@ -535,7 +535,7 @@ const Life = {
       const o = this.get(b.owner);
       if (!this.alive(o) || o.home === b.id) continue;
       b.forSale = Math.round(b.value || this.buildCost(b.type));
-      this.addNews('sale', `${this.name(o)} put a ${BUILDINGS[b.type].name} up for sale for ${b.forSale} coins. 🏷️`, [o.id]);
+      this.addNews('sale', `${this.name(o)} put a ${BUILDINGS[b.type].name} up for sale for ${tk(b.forSale)}. 🏷️`, [o.id]);
     }
     // homeless people: children follow parents, adults look for any room
     for (const p of this.living) {
@@ -610,14 +610,14 @@ const Life = {
       const price = b.forSale;
       const seller = this.get(b.owner);
       this.pay(h, price);
-      if (this.alive(seller)) { seller.bal += price; this.addEv(seller, `Sold ${BUILDINGS[b.type].name} #${b.id} for ${price} coins`); }
+      if (this.alive(seller)) { seller.bal += price; this.addEv(seller, `Sold ${BUILDINGS[b.type].name} #${b.id} for ${tk(price)}`); }
       else { Game.addCoins(price); Events.emit('toast', { text: `Town sold a ${BUILDINGS[b.type].name} to the ${h.ln} family`, icon: '🏷️' }); }
       this.addLedger('house-sale', seller ? seller.id : 'town', h.id, price, `${BUILDINGS[b.type].name} #${b.id}`);
       b.owner = h.id; b.forSale = 0; b.value = price;
       this.moveFamily(fam, b);
-      this.addEv(h, `Bought ${BUILDINGS[b.type].name} #${b.id} for ${price} coins`);
+      this.addEv(h, `Bought ${BUILDINGS[b.type].name} #${b.id} for ${tk(price)}`);
       L_inc('housesSold');
-      this.addNews('buy', `The ${h.ln} family bought a ${BUILDINGS[b.type].name} from ${seller ? this.name(seller) : 'the town'} for ${price} coins.`, fam.map(p => p.id));
+      this.addNews('buy', `The ${h.ln} family bought a ${BUILDINGS[b.type].name} from ${seller ? this.name(seller) : 'the town'} for ${tk(price)}.`, fam.map(p => p.id));
       this.afterMove(h, oldHome);
       return;
     }
@@ -666,7 +666,7 @@ const Life = {
     // a house they own and just left becomes available on the market
     if ((oldHome.owner === h.id || oldHome.owner === h.spouse) && !this.residentsOf(oldHome).some(r => r.home === oldHome.id)) {
       oldHome.forSale = Math.round(oldHome.value || this.buildCost(oldHome.type));
-      this.addNews('sale', `${this.name(h)} put a ${BUILDINGS[oldHome.type].name} up for sale for ${oldHome.forSale} coins. 🏷️`, [h.id]);
+      this.addNews('sale', `${this.name(h)} put a ${BUILDINGS[oldHome.type].name} up for sale for ${tk(oldHome.forSale)}. 🏷️`, [h.id]);
     }
   },
 

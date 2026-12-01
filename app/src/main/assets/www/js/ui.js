@@ -366,7 +366,7 @@ const UI = {
         <span class="em" style="font-size:30px">${ITEMS[c].icon}</span>
         <span style="font-size:12px">${ITEMS[c].name}</span>
         <span class="muted" style="font-size:11px">⏱ ${fmtTime(CROPS[c].time)}</span>
-        <span style="font-size:12px">${CROPS[c].cost ? COIN + ' ' + CROPS[c].cost : 'Free'}</span></button>`;
+        <span style="font-size:12px">${CROPS[c].cost ? tkS(CROPS[c].cost) : 'Free'}</span></button>`;
     }
     if (next) h += `<div class="card locked" style="padding:6px 4px"><span class="em" style="font-size:30px">${ITEMS[next].icon}</span><span style="font-size:11px">Lv ${CROPS[next].level}</span></div>`;
     h += '</div>';
@@ -393,7 +393,7 @@ const UI = {
   housePopover(b) {
     const [sx, sy] = this.anchor(b);
     const d = BUILDINGS[b.type];
-    this.popover(sx, sy, `<h4>${d.name}</h4><div class="muted">😊 ${d.pop} residents · Rent ${COIN} ${Game.rentAmount(b)}</div>
+    this.popover(sx, sy, `<h4>${d.name}</h4><div class="muted">😊 ${d.pop} residents · Rent ${tkS(Game.rentAmount(b))}</div>
       <div class="bar" data-end="${b.rentAt}" data-dur="${RENT_TIME}" style="margin:0 0 4px"><i></i><span></span></div>
       <div class="row" style="margin-top:8px"><button class="btn btn-sm btn-grey" data-act="moveB" data-id="${b.id}">✋ Move</button></div>`,
       () => Game.rentReady(b));
@@ -405,13 +405,13 @@ const UI = {
     const sell = Game.canSell(b);
     this.popover(sx, sy, `<h4>${d.name}</h4><div class="muted">${esc(d.desc || '')}</div>
       <div class="row"><button class="btn btn-sm btn-grey" data-act="moveB" data-id="${b.id}">✋ Move</button>
-      ${sell ? `<button class="btn btn-sm btn-red" data-act="sellB" data-id="${b.id}">Sell ${Game.sellValue(b) ? COIN + ' ' + Game.sellValue(b) : ''}</button>` : ''}</div>`);
+      ${sell ? `<button class="btn btn-sm btn-red" data-act="sellB" data-id="${b.id}">Sell ${Game.sellValue(b) ? tkS(Game.sellValue(b)) : ''}</button>` : ''}</div>`);
   },
   obstaclePopover(o) {
     const [sx, sy] = this.anchor(o);
     const d = OBSTACLES[o.type];
     this.popover(sx, sy, `<h4>${d.name}</h4><div class="muted">Clear it to free up space.<br>May drop building materials!</div>
-      <div class="row"><button class="btn btn-green btn-sm" data-act="clearO" data-id="${o.id}">🪓 Clear ${COIN} ${d.cost}</button></div>`);
+      <div class="row"><button class="btn btn-green btn-sm" data-act="clearO" data-id="${o.id}">🪓 Clear ${tkS(d.cost)}</button></div>`);
   },
 
   /* ================= actions ================= */
@@ -595,7 +595,7 @@ const UI = {
     const key = `${g.type}|${g.moving ? g.moving.id : ''}|${ok}|${Game.s.coins}`;
     if (quiet && key === this._pbKey) return;
     this._pbKey = key;
-    const price = g.moving ? '' : (d.gems ? `${GEM} ${Game.priceOf(g.type)}` : `${COIN} ${fmt(Game.priceOf(g.type))}`);
+    const price = g.moving ? '' : (d.gems ? `${GEM} ${Game.priceOf(g.type)}` : `${tkS(Game.priceOf(g.type))}`);
     const icon = g.moving ? '✋' : '🏗️';
     this.setModebar(`<div class="lbl">${em(icon)}<span>${d.name}</span> <span class="row" style="gap:3px">${price}</span></div>
       ${g.moving && Game.canSell(g.moving) ? `<button class="rnd alt" data-act="placeSell" title="Sell">🗑️</button>` : ''}
@@ -705,7 +705,7 @@ const UI = {
           <div class="nm">${d.name}</div>
           <div class="ds">${esc(d.desc || '')}</div>
           ${extra}
-          ${lockedLv ? `<span class="chip">🔒 Level ${d.level}</span>` : `<div class="pr">${d.gems ? GEM : COIN} ${fmt(price)}${d.build ? ` <span class="muted">· ⏱ ${fmtTime(d.build)}</span>` : ''}</div>`}
+          ${lockedLv ? `<span class="chip">🔒 Level ${d.level}</span>` : `<div class="pr">${d.gems ? GEM + ' ' + fmt(price) : tkS(price)}${d.build ? ` <span class="muted">· ⏱ ${fmtTime(d.build)}</span>` : ''}</div>`}
           ${!lockedLv && why && !d.needPop ? `<span class="chip bad">${esc(why)}</span>` : ''}
         </button>`;
       }
@@ -744,7 +744,7 @@ const UI = {
         h += `<div class="card recipe ${lock ? 'locked' : ''}">
           <div class="ic">${ITEMS[r.out].icon}</div>
           <div class="body"><div class="row between"><span class="nm">${ITEMS[r.out].name}${r.qty > 1 ? ' ×' + r.qty : ''}</span><span class="muted">⏱ ${fmtTime(r.time)}</span></div>
-          <div class="ins">${this.ingredientChips(r.in)}${r.coins ? `<span class="chip ${Game.s.coins >= r.coins ? 'ok' : 'bad'}">${COIN}${r.coins}</span>` : ''}${r.out === 'gem' ? '<span class="chip ok">→ 💎 gems</span>' : ''}</div></div>
+          <div class="ins">${this.ingredientChips(r.in)}${r.coins ? `<span class="chip ${Game.s.coins >= r.coins ? 'ok' : 'bad'}">${tkS(r.coins)}</span>` : ''}${r.out === 'gem' ? '<span class="chip ok">→ 💎 gems</span>' : ''}</div></div>
           ${lock ? `<span class="chip" style="flex:none">🔒 Lv ${r.level}</span>` : `<button class="btn btn-sm ${can ? 'btn-green' : 'btn-grey'}" data-act="make" data-r="${i}">Make</button>`}
         </div>`;
       });
@@ -794,7 +794,7 @@ const UI = {
           const have = Game.count(k);
           h += `<div class="it">${em(ITEMS[k].icon)}<small class="${have >= o.items[k] ? 'ok' : 'bad'}">${have}/${o.items[k]}</small></div>`;
         }
-        h += `</div><div class="rw"><span class="row" style="gap:3px">${COIN}${o.coins}</span><span>⭐${o.xp}</span></div>
+        h += `</div><div class="rw"><span class="row" style="gap:3px">${tkS(o.coins)}</span><span>⭐${o.xp}</span></div>
           <button class="btn btn-sm ${ok ? 'btn-green' : 'btn-grey'}" data-act="deliver" data-id="${o.id}">${ok ? 'Deliver' : 'Not yet'}</button></div>`;
       }
       return h + `</div><p class="muted" style="text-align:center;margin:14px 0 2px">More order slots unlock as you level up (${Game.orderSlots()}/9).</p>`;
@@ -817,7 +817,7 @@ const UI = {
       if (t === 'material') {
         const c = Game.barnUpgradeCost();
         h += `<div class="card" style="margin-bottom:12px"><div class="nm">Upgrade to ${cap + BARN_STEP} capacity</div>
-          <div class="row wrap center">${this.ingredientChips(c.mats)}<span class="chip">${COIN} ${fmt(c.coins)}</span></div>
+          <div class="row wrap center">${this.ingredientChips(c.mats)}<span class="chip">${tkS(c.coins)}</span></div>
           <button class="btn btn-green btn-sm" data-act="upgradeBarn" style="margin-top:6px">Upgrade Barn</button>
           <div class="muted" style="margin-top:4px">Materials drop from harvests, orders and clearing land.</div>
           <div class="row wrap center" style="margin-top:4px">${MATERIALS.map(m => `<button class="btn btn-purple btn-sm" data-act="buyMat" data-item="${m}">+1 ${em(ITEMS[m].icon)} ${GEM}4</button>`).join('')}</div></div>`;
@@ -825,14 +825,14 @@ const UI = {
       const items = Object.keys(ITEMS).filter(k => g.kinds.includes(ITEMS[k].kind) && Game.count(k) > 0);
       if (!items.length) return h + `<p class="muted" style="text-align:center;margin:24px 0">Nothing here yet.</p>`;
       h += '<div class="grid sm">';
-      for (const k of items) h += `<button class="card tap inv-item" data-act="sellItem" data-item="${k}"><span class="cnt">${Game.count(k)}</span><div class="ic">${ITEMS[k].icon}</div><div class="nm" style="font-size:13px">${ITEMS[k].name}</div><div class="pr" style="font-size:12px">${COIN}${ITEMS[k].price}</div></button>`;
+      for (const k of items) h += `<button class="card tap inv-item" data-act="sellItem" data-item="${k}"><span class="cnt">${Game.count(k)}</span><div class="ic">${ITEMS[k].icon}</div><div class="nm" style="font-size:13px">${ITEMS[k].name}</div><div class="pr" style="font-size:12px">${tkS(ITEMS[k].price)}</div></button>`;
       return h + '</div>';
     }, { tabs: groups });
   },
   sellDialog(item) {
     const n = Game.count(item), p = ITEMS[item].price;
     this.showModal(`<div class="big-ic">${ITEMS[item].icon}</div><h2>${ITEMS[item].name}</h2>
-      <p>You have <b>${n}</b>. Sells for ${COIN} ${p} each.<br><span style="font-size:13px">Tip: orders pay much more!</span></p>
+      <p>You have <b>${n}</b>. Sells for ${tkS(p)} each.<br><span style="font-size:13px">Tip: orders pay much more!</span></p>
       <div class="actions"><button class="btn btn-gold" data-act="sellN" data-item="${item}" data-n="1">Sell 1 · ${p}</button>
       ${n >= 5 ? `<button class="btn btn-gold" data-act="sellN" data-item="${item}" data-n="5">Sell 5 · ${p * 5}</button>` : ''}
       <button class="btn btn-red" data-act="sellN" data-item="${item}" data-n="all">Sell all · ${p * n}</button></div>
@@ -845,7 +845,7 @@ const UI = {
       Game.s.quests.active.forEach((q, i) => {
         const done = q.p >= q.n;
         const icon = q.item && ITEMS[q.item] ? ITEMS[q.item].icon : q.item && BUILDINGS[q.item] ? '🏗️' : { orders: '📋', level: '⭐', expand: '🗺️', clear: '🪓', rent: '💰', build: '🏗️', tax: '🏛️', stock: '📦', thup: '🏛️', policy: '📜' }[q.t] || '🎯';
-        const rw = Object.keys(q.r).filter(k => q.r[k]).map(k => k === 'coins' ? `<span class="chip">${COIN}${q.r[k]}</span>` : k === 'xp' ? `<span class="chip">⭐${q.r[k]}</span>` : k === 'gems' ? `<span class="chip">💎${q.r[k]}</span>` : `<span class="chip">${ITEMS[k].icon}${q.r[k]}</span>`).join('');
+        const rw = Object.keys(q.r).filter(k => q.r[k]).map(k => k === 'coins' ? `<span class="chip">${tkS(q.r[k])}</span>` : k === 'xp' ? `<span class="chip">⭐${q.r[k]}</span>` : k === 'gems' ? `<span class="chip">💎${q.r[k]}</span>` : `<span class="chip">${ITEMS[k].icon}${q.r[k]}</span>`).join('');
         h += `<div class="card quest ${done ? 'done' : ''}"><div class="ic">${icon}</div><div class="body">
           <div class="nm">${esc(q.text)}</div><div class="tip">${esc(q.tip || '')}</div>
           <div class="bar"><i style="width:${Math.min(100, q.p / q.n * 100)}%"></i><span>${Math.min(q.p, q.n)} / ${q.n}</span></div>
@@ -884,14 +884,14 @@ const UI = {
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v6.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v7.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {
     this.openSheet('🏦', 'Bank', () => {
       const packs = [[5, 300], [15, 1000], [40, 3000], [100, 8000]];
       let h = `<div class="section-title">Exchange gems for coins</div><div class="grid">`;
-      for (const [g, c] of packs) h += `<div class="card"><div class="ic">💰</div><div class="nm row" style="gap:4px">${COIN} ${fmt(c)}</div><button class="btn btn-purple btn-sm" data-act="exchange" data-g="${g}" data-c="${c}">${GEM} ${g}</button></div>`;
+      for (const [g, c] of packs) h += `<div class="card"><div class="ic">💰</div><div class="nm row" style="gap:4px">${tkS(c)}</div><button class="btn btn-purple btn-sm" data-act="exchange" data-g="${g}" data-c="${c}">${GEM} ${g}</button></div>`;
       h += `</div><div class="section-title">How to earn 💎 gems</div>
         <div class="card" style="text-align:left;align-items:flex-start"><div class="muted" style="font-size:14px;line-height:1.6">⭐ Level up (+3, +10 every 5 levels)<br>🎁 Daily gifts<br>📜 Quest rewards<br>📋 Lucky order bonuses</div></div>`;
       return h;
@@ -917,7 +917,7 @@ const UI = {
     const lock = Game.s.level < c.level;
     this.showModal(`<div class="big-ic">🗺️</div><h2>Expand your land</h2>
       <p>Clear this forest to get <b>${CHUNK * CHUNK}</b> new tiles of land for your town.</p>
-      <div class="rewards"><div class="reward">${COIN} ${fmt(c.coins)}</div>${lock ? `<div class="reward">🔒 Level ${c.level}</div>` : ''}</div>
+      <div class="rewards"><div class="reward">${tkS(c.coins)}</div>${lock ? `<div class="reward">🔒 Level ${c.level}</div>` : ''}</div>
       <div class="actions"><button class="btn btn-grey" data-act="closeModal">Later</button>
       <button class="btn btn-green ${lock || Game.s.coins < c.coins ? 'disabled' : ''}" data-act="expand" data-cx="${cx}" data-cy="${cy}">Expand</button></div>`, true);
   },
@@ -948,36 +948,28 @@ const UI = {
     setTimeout(() => { Audio2.play('levelup'); Render.burst(Render.worldToTile ? 24 : 24, 24, 'confetti', 0); }, 50);
     this.showModal(`<div class="ribbon">Level Up!</div>
       <div class="shine" style="margin:14px 0 6px"><div class="lvl-badge" style="width:90px;height:90px;margin:auto"><span class="lvl-star" style="font-size:78px">★</span><b style="font-size:30px">${level}</b></div></div>
-      <div class="rewards"><div class="reward">${COIN} ${reward.coins}</div><div class="reward">${em('💎')} ${reward.gems}</div></div>
+      <div class="rewards"><div class="reward">${tkS(reward.coins)}</div><div class="reward">${em('💎')} ${reward.gems}</div></div>
       ${un.length ? `<p style="margin-bottom:4px">New unlocks:</p><div class="unlocks">${un.join('')}</div>` : ''}
       <div class="actions"><button class="btn btn-green btn-xl" data-act="closeModal">Great!</button></div>`, true);
     this.updateQuestMini();
   },
   askTownName(first) {
     const cur = Game.s.town || TOWN_NAMES[Math.floor(Math.random() * TOWN_NAMES.length)];
-    this.showModal(`${first ? '<div class="big-ic">👋</div><h2>Welcome, Mayor!</h2><p>A sunny island is waiting for you. Grow crops, run factories, deliver orders and build the town of your dreams!</p>' : '<h2>Rename your town</h2>'}
+    this.showModal(`${first ? '<div class="big-ic">👋</div><h2>Welcome, Mayor!</h2><p>A new town of real people is about to begin. They will work, buy land, build homes and businesses and grow into a country — all with their own money. You are the government.</p>' : '<h2>Rename your town</h2>'}
       <input id="town-input" class="text" maxlength="20" value="${esc(cur)}" placeholder="Town name">
       <div class="actions"><button class="btn btn-green btn-xl" data-act="saveName">${first ? "Let's go!" : 'Save'}</button></div>`, !first);
   },
   showHelp() {
-    this.showModal(`<h2>How to play</h2><div style="text-align:left;font-size:14px;line-height:1.55;color:var(--ink-soft);font-weight:500">
-      🌾 <b>Fields:</b> tap an empty field to plant. Drag your finger across fields to plant or harvest many at once.<br>
-      🏭 <b>Factories:</b> turn crops into goods. Tap a factory to queue production.<br>
-      🐔 <b>Animals:</b> make feed at the Feed Mill, tap a pen to feed, tap again to collect.<br>
-      📋 <b>Orders:</b> deliver goods at the Order Board for coins and XP.<br>
-      🏠 <b>Houses:</b> add residents (needed for factories) and pay rent.<br>
-      🏫 <b>Community buildings:</b> raise your population limit.<br>
-      📦 <b>Barn:</b> stores everything. Upgrade it with 🧱🔩🎨 materials.<br>
-      🗺️ <b>Expand:</b> tap forest signs to unlock more land.<br>
-      🏛️ <b>Town Hall:</b> your Mayor's home & office. Collect taxes, upgrade it through 5 stages, enact policies and dress up your Mayor.<br>
-      🏪 <b>Businesses:</b> stock shelves with goods from your barn — shops sell them over time, even while you're away.<br>
-      😄 <b>Happiness:</b> decorations, services and shops make residents happy, which boosts rent, taxes and shop income.<br>
-      ⛏️ <b>Mine:</b> digs up bricks, bolts, paint — and even gems.<br>
-      🌧️ <b>Weather:</b> rain showers make growing crops ripen faster. Day turns to night every 12 minutes.<br>
-      🎩 <b>Mayor:</b> tap your Mayor near the Town Hall for a gift every 20 minutes.<br>
-      🏆 <b>Achievements:</b> reach milestones for coins and gems.<br>
-      ✋ <b>Move:</b> press and hold a building, or use Edit mode.<br>
-      🔍 <b>Camera:</b> drag to pan, pinch to zoom.</div>
+    this.showModal(`<h2>How it works</h2><div style="text-align:left;font-size:14px;line-height:1.55;color:var(--ink-soft);font-weight:500">
+      👥 <b>Citizens</b> are real people. They are born, marry, have children, work, earn, pay taxes and die. Tap anyone to see their full record.<br>
+      🗺️ <b>Land first:</b> to build anything, a citizen must own the land (or their parents must). They buy plots from the state or from other citizens, then build.<br>
+      🏗️ <b>Citizens build the country</b> with their own money: homes, rental homes, farms, shops, factories, schools, clinics, new streets and new land.<br>
+      📝 <b>Permits:</b> businesses and public buildings need your permission. Approve or reject; after 30 minutes a permit is approved automatically.<br>
+      💼 <b>Work:</b> people work for the state, for private owners or for themselves (vendors, rickshaws, tea stalls, tailors, family farms, building sites). Salaries are paid every month.<br>
+      🏛️ <b>Government:</b> the treasury (৳) collects income tax, business tax, VAT, property & land tax and stamp duty. You set the rates, pay state salaries, and can support the poor, the elderly and children.<br>
+      📋 <b>Registry:</b> every citizen, rich & poor ranking, land owners, businesses, census and news.<br>
+      ⏳ <b>Time:</b> 1 month = 30 s, 1 year = 6 min, adults at 20 (2 h), life ≈ 80 years (8 h). Life goes on while the app is closed.<br>
+      🔍 <b>Camera:</b> drag to pan, pinch to zoom in and watch people at work.</div>
       <div class="actions"><button class="btn btn-green" data-act="closeModal">Got it!</button></div>`);
   },
 

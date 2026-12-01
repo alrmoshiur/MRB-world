@@ -40,11 +40,11 @@ Object.assign(UI, {
   showWhatsNew() {
     this.showModal(`<div class="ribbon">What's new</div>
       <div style="text-align:left;font-size:14px;line-height:1.6;color:var(--ink-soft);font-weight:500">
-      📱 <b>Landscape screen</b> — the game now plays sideways for a wider view of your town.<br>
-      🏗️ <b>Citizens develop the town</b> — rich citizens pay from their own bank accounts to buy new land, lay new streets and build schools, clinics, cinemas, mines and factories, and they earn from them.<br>
-      📝 <b>You only give permission</b> — every project waits in the Permits Office. If you don't decide within <b>30 minutes</b>, it is approved automatically.<br>
-      👷 <b>Every job is visible</b> — farmers ploughing, watering and harvesting, builders, miners, doctors, teachers, factory hands and shopkeepers at work.<br>
-      🏡 <b>Families build their own homes</b> and pay for their plots; land money goes to the developer who owns the land.</div>
+      🏛️ <b>You are the government</b> — no more quests, gifts or orders. Citizens do everything; you approve or reject, set taxes and help the poor.<br>
+      🗺️ <b>Land first</b> — nobody builds without owning the land (or their parents'). People buy plots from the state or from each other, then build.<br>
+      👷 <b>Everyone at work</b> — farmers, builders, vendors with carts, tea stalls, rickshaws, tailors, house work, children playing. Fewer people just walking.<br>
+      ৳ <b>Taka</b> — all money is in taka; salaries are paid every month.<br>
+      📋 <b>Registry</b> — citizens, wealth ranking (rich & poor), land owners, businesses and news.</div>
       <div class="actions"><button class="btn btn-green btn-xl" data-act="closeModal">Great!</button></div>`);
   },
 });

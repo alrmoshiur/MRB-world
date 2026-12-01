@@ -551,3 +551,35 @@ input.text:focus { border-color: var(--gold); }
   .modal .big-ic { font-size: 48px; }
   #modebar { bottom: calc(10px + var(--sab)); }
 }
+
+/* ---------- v7: a calmer HUD for a government that only oversees ---------- */
+.town-date { font-size: 11px; color: #e8f4ff; text-shadow: 0 1px 2px rgba(0,0,0,.4); font-weight: 600; white-space: nowrap; }
+.pill.treasury b { min-width: 54px; }
+#hud-left .rbtn.small { width: 44px; height: 46px; border-radius: 14px; }
+#hud-left .rbtn.small span { font-size: 19px; }
+#hud-left .rbtn.small em { font-size: 9px; }
+.tk { font-weight: 700; color: #2e7d32; }
+.tk.neg { color: var(--red); }
+.gov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-bottom: 1px dashed rgba(150,110,60,.25); }
+.gov-row:last-child { border-bottom: 0; }
+.gov-row .lbl { flex: 1; min-width: 0; }
+.gov-row .lbl small { display: block; color: var(--ink-soft); font-size: 11px; font-weight: 500; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper b { min-width: 64px; text-align: center; }
+.stepper .btn { min-width: 34px; padding: 4px 8px; }
+.wbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #eee3cc; margin: 4px 0; }
+.wbar i { display: block; height: 100%; }
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.rank { font-weight: 700; color: var(--ink-soft); min-width: 26px; text-align: right; margin-right: 4px; }
+@media (orientation: landscape) and (max-height: 620px) {
+  #hud-left { gap: 6px; }
+  #hud-left .rbtn, #hud-left .rbtn.small { width: 44px; height: 44px; border-radius: 13px; }
+  #hud-left .rbtn span { font-size: 18px; }
+  #hud-left .rbtn.small em { font-size: 8.5px; }
+  .ticker { max-width: max(220px, calc(100vw - 560px)); }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .founders { grid-template-columns: repeat(4, 1fr) !important; gap: 8px; }
+  .founder img { width: 56px !important; height: 56px !important; }
+  .modal p { margin: 4px 0 8px; font-size: 14px; }
+}

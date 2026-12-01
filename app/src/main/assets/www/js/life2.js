@@ -82,7 +82,7 @@ Object.assign(Life, {
       const monthlyIncome = (p.incY || 0) / Math.max(1, (m % 12) + 1);
       const spend = Math.max(0, monthlyIncome * 0.35 + p.bal * 0.003) * (1.15 - thrift);
       const s = saving.has(p.id) ? 0 : Math.min(p.bal * 0.5, spend);
-      if (s > 0) { p.bal -= s; salesTax += s * 0.05; p.spent = (p.spent || 0) + s; }
+      if (s > 0) { p.bal -= s; salesTax += s * Gov.rate('vat') / (1 + Gov.rate('vat')); p.spent = (p.spent || 0) + s; }
       if (p.car) p.bal = Math.max(0, p.bal - VEHICLES[p.car.m].upkeep);
       // buying a car
       if (roads >= 8 && !saving.has(p.id) && this.ageM(p) >= 240 && (p.job || this.ownsBusiness(p)) && R.rnd() < 0.04) {
@@ -92,16 +92,16 @@ Object.assign(Life, {
         if (pick && (!p.car || m - p.car.y > 120)) {
           const v = VEHICLES[pick];
           p.bal -= v.price;
+          salesTax += v.price * Gov.rate('vat') / (1 + Gov.rate('vat'));
           const first = !p.car;
           p.car = { m: pick, y: m, c: R.pick(CAR_COLORS) };
-          this.addEv(p, `Bought a ${v.name} for ${v.price} coins 🚗`);
+          this.addEv(p, `Bought a ${v.name} for ${tk(v.price)} 🚗`);
           this.addLedger('vehicle', p.id, 'dealer', v.price, v.name);
           if (first || pick === 'luxury') this.addNews('car', `${this.name(p)} bought a ${first ? 'first' : 'new'} ${v.name}! 🚗`, [p.id]);
         }
       }
     }
-    Game.s.th.treasury = Math.min(Game.thInfo().treasury, Game.s.th.treasury + salesTax);
-    Game.s.life.year.tax += salesTax;
+    Gov.collect('vat', salesTax);
   },
 
   /* ================= enterprises ================= */
@@ -136,9 +136,8 @@ Object.assign(Life, {
       const revenue = (j[2] / 12) * 1.5 * (staff.length + 1) * demand * skill * (0.9 + R.rnd() * 0.2) * (0.7 + Game.happiness() / 250);
       const upkeep = BUILDINGS[b.type].cost * 0.004;
       const profit = revenue - wages - upkeep;
-      const tax = Math.max(0, profit) * 0.15;
-      Game.s.th.treasury = Math.min(Game.thInfo().treasury, Game.s.th.treasury + tax);
-      L.year.tax += tax;
+      const tax = Math.max(0, profit) * Gov.rate('business');
+      Gov.collect('business', tax);
       const e = b.ent;
       e.revY = (e.revY || 0) + revenue; e.profY = (e.profY || 0) + profit - tax;
       if (this.alive(owner)) {

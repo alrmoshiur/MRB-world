@@ -138,9 +138,9 @@ async function renderTab() {
     const { citizens } = await api('citizens', { filter, sort, q, limit: 3000 });
     P.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><input id="q" placeholder="Search name or account…" value="${esc(q)}" style="flex:1">
       <select id="f"><option value="alive">Living</option><option value="dead">Deceased</option><option value="all">Everyone</option></select>
-      <select id="s"><option value="age">Oldest</option><option value="young">Youngest</option><option value="name">Name</option><option value="wealth">Richest</option></select></div>
+      <select id="s"><option value="age">Oldest</option><option value="young">Youngest</option><option value="name">Name</option><option value="wealth">Richest</option><option value="land">Most land</option></select></div>
       <div class="small">${citizens.length} people</div>
-      <div class="tbl"><table><thead><tr><th>Name</th><th>Age</th><th>Class</th><th>Job</th><th>Now</th><th>Net worth</th></tr></thead><tbody>${citizens.map(p => `<tr class="p ${+p.alive ? '' : 'dead'}" data-id="${p.id}"><td>${p.gender === 'male' ? '♂' : '♀'} ${esc(p.first + ' ' + p.last)}</td><td>${p.age}</td><td>${esc(p.wealthClass || '')}</td><td>${esc(p.job || '—')}</td><td class="small">${esc(p.activity || '')}</td><td>${num(p.netWorth)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="tbl"><table><thead><tr><th>Name</th><th>Age</th><th>Class</th><th>Job</th><th>Now</th><th>Net worth</th></tr></thead><tbody>${citizens.map(p => `<tr class="p ${+p.alive ? '' : 'dead'}" data-id="${p.id}"><td>${p.gender === 'male' ? '♂' : '♀'} ${esc(p.first + ' ' + p.last)}</td><td>${p.age}</td><td>${esc(p.wealthClass || '')}</td><td>${esc(p.job || '—')}</td><td class="small">${esc(p.activity || '')}</td><td>${p.netWorthTaka ? '৳' + num(p.netWorthTaka) : num(p.netWorth)}</td></tr>`).join('')}</tbody></table></div>`;
     $('f').value = filter; $('s').value = sort;
     $('q').oninput = () => { q = $('q').value; clearTimeout(window.qt); window.qt = setTimeout(renderTab, 350); };
     $('f').onchange = () => { filter = $('f').value; renderTab(); }; $('s').onchange = () => { sort = $('s').value; renderTab(); };
@@ -171,7 +171,7 @@ async function person(cid) {
       ${+c.alive ? `<span>Now</span><div>${esc(c.activity || '')}</div><span>Wish</span><div>${esc(c.wish || '')}</div><span>Mood</span><div>${c.mood ?? '–'}%</div>` : ''}
       <span>Spouse</span><div>${link(c.spouse_id)}</div><span>Father</span><div>${link(c.father_id)}</div><span>Mother</span><div>${link(c.mother_id)}</div>
       <span>Children</span><div>${(c.children || []).map(link).join(' ') || '—'}</div><span>Job</span><div>${esc(c.job || '—')}</div><span>Education</span><div>${esc(c.education)}</div>
-      <span>Bank account</span><div>${esc(c.account_no)}</div><span>Balance</span><div>${num(c.balance)}</div><span>Net worth</span><div>${num(c.net_worth)}</div>
+      <span>Bank account</span><div>${esc(c.account_no)}</div><span>Balance</span><div>${c.cash_taka ? '৳' + num(c.cash_taka) : num(c.balance)}</div><span>Net worth</span><div>${c.net_worth_taka ? '৳' + num(c.net_worth_taka) : num(c.net_worth)}${c.wealth_rank ? ' · rank #' + c.wealth_rank : ''}</div><span>Land</span><div>${c.land_tiles || 0} tiles · ৳${num(c.land_value_taka || 0)}</div><span>Pay</span><div>${c.monthly_pay_taka ? '৳' + num(c.monthly_pay_taka) + '/month · ' + esc(c.employer || '') : '—'}</div>
       <span>Earned / taxes</span><div>${num(c.earned)} / ${num(c.tax_paid)}</div><span>Vehicle</span><div>${esc(c.vehicle || '—')}</div><span>Home</span><div>${esc(c.home || '—')}</div>
     </div>
     ${tr.length === 5 ? `<h3>Personality</h3>${tn.map((n, i) => `<div style="display:grid;grid-template-columns:110px 1fr 30px;gap:8px;align-items:center;font-size:13px"><span>${n}</span><div class="bar"><i style="width:${tr[i]}%"></i></div><span>${tr[i]}</span></div>`).join('')}` : ''}

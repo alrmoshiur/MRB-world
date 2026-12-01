@@ -117,7 +117,7 @@ Object.assign(UI, {
       h += `<button class="prow ${p.dead != null ? 'dead' : ''}" data-act="cit" data-id="${p.id}">
         <span class="pe">${this.personEmoji(p)}</span>
         <span class="pn"><b>${esc(Life.name(p))}</b><small>${Life.age(p)} yrs · ${esc(this.statusLine(p))}${p.spouse ? ' · 💍' : ''}</small></span>
-        <span class="pb">${p.dead == null ? `${COIN}${fmt(p.bal)}` : ''}</span></button>`;
+        <span class="pb">${p.dead == null ? `${tkS(p.bal)}` : ''}</span></button>`;
     }
     if (arr.length > st.limit) h += `<div class="row center" style="margin-top:8px"><button class="btn btn-sm" data-act="regMore">Show more (${arr.length - st.limit})</button></div>`;
     return h;
@@ -146,9 +146,9 @@ Object.assign(UI, {
       h += `<button class="card tap" style="text-align:left;align-items:stretch" data-act="household" data-id="${b.id}">
         <div class="row" style="gap:8px"><img src="${this.thumb(b.type)}" style="width:48px;height:40px;object-fit:contain">
         <div style="flex:1;min-width:0"><div class="nm" style="font-size:14px">${BUILDINGS[b.type].name} #${b.id}</div>
-        <div class="muted" style="font-size:12px">${b.cons !== undefined ? '🚧 Under construction' : owner ? '🔑 ' + esc(Life.name(owner)) : '🏛️ Town rental'}</div></div></div>
+        <div class="muted" style="font-size:12px">${b.cons !== undefined ? '🚧 Under construction' : owner ? '🔑 ' + esc(Life.name(owner)) : '🏛️ State rental'}</div></div></div>
         <div class="row between" style="margin-top:6px"><span class="muted" style="font-size:12px">${fams.length ? esc(fams.join(', ')) + ' family' : 'Empty'}</span><span class="chip ${res.length > Life.capacity(b) ? 'bad' : ''}">👥 ${res.length}/${Life.capacity(b)}</span></div>
-        ${b.forSale ? `<span class="chip" style="margin-top:4px">🏷️ For sale ${COIN}${fmt(b.forSale)}</span>` : ''}</button>`;
+        ${b.forSale ? `<span class="chip" style="margin-top:4px">🏷️ For sale ${tkS(b.forSale)}</span>` : ''}</button>`;
     }
     return h + '</div>';
   },
@@ -191,18 +191,18 @@ Object.assign(UI, {
     const L = Game.s.life;
     const houses = Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house');
     const owned = houses.filter(b => b.owner), forSale = houses.filter(b => b.forSale);
-    let h = `<div class="grid sm"><div class="card"><div class="nm">${COIN}${Life.landPrice()}</div><div class="ds">Land price / tile</div></div>
+    let h = `<div class="grid sm"><div class="card"><div class="nm">${tkS(Life.landPrice())}</div><div class="ds">Land price / tile</div></div>
       <div class="card"><div class="nm">${owned.length}</div><div class="ds">Private homes</div></div>
       <div class="card"><div class="nm">${houses.length - owned.length}</div><div class="ds">Town rentals</div></div>
-      <div class="card"><div class="nm">${COIN}${fmt(L.stats.landSold || 0)}</div><div class="ds">Land sold to citizens</div></div></div>
+      <div class="card"><div class="nm">${tkS(L.stats.landSold || 0)}</div><div class="ds">Land sold to citizens</div></div></div>
       <div class="card" style="margin-top:10px;flex-direction:row;gap:10px;text-align:left"><div class="ic" style="font-size:30px;height:auto">🏘️</div>
       <div style="flex:1"><div class="nm">Residential zones</div><div class="muted" style="font-size:12px">${Object.keys(Game.s.zones || {}).length ? Object.keys(Game.s.zones).length + ' tiles zoned. Citizens only build inside zones.' : 'No zones yet: citizens build on free land next to roads.'}</div></div>
       <button class="btn btn-sm btn-green" data-act="zoneTool">Zone</button></div>`;
-    if (forSale.length) h += `<div class="section-title">🏷️ For sale</div>` + forSale.map(b => `<button class="prow" data-act="household" data-id="${b.id}"><span class="pe">🏷️</span><span class="pn"><b>${BUILDINGS[b.type].name} #${b.id}</b><small>Seller: ${esc(Life.name(Life.get(b.owner)))}</small></span><span class="pb">${COIN}${fmt(b.forSale)}</span></button>`).join('');
+    if (forSale.length) h += `<div class="section-title">🏷️ For sale</div>` + forSale.map(b => `<button class="prow" data-act="household" data-id="${b.id}"><span class="pe">🏷️</span><span class="pn"><b>${BUILDINGS[b.type].name} #${b.id}</b><small>Seller: ${esc(Life.name(Life.get(b.owner)))}</small></span><span class="pb">${tkS(b.forSale)}</span></button>`).join('');
     h += `<div class="section-title">📜 Property & money ledger</div>`;
     if (!Life.ledger.length) h += '<p class="muted">No transactions yet.</p>';
     const who = x => x === 'town' ? 'Town' : x === 'builders' ? 'Builders' : String(x).split(',').map(id => Life.name(Life.get(+id))).join(', ');
-    h += Life.ledger.slice(0, 60).map(e => `<div class="news"><span class="ni">${{ land: '🗺️', construction: '🏗️', 'house-sale': '🔑', inheritance: '📜', estate: '🏛️', property: '🏠' }[e.type] || '💱'}</span><div><small>${Life.dateStr(e.m)} · ${e.type}</small><div>${esc(who(e.from))} → ${esc(who(e.to))}: <b>${COIN}${fmt(e.amt)}</b></div><div class="muted" style="font-size:12px">${esc(e.note || '')}</div></div></div>`).join('');
+    h += Life.ledger.slice(0, 60).map(e => `<div class="news"><span class="ni">${{ land: '🗺️', construction: '🏗️', 'house-sale': '🔑', inheritance: '📜', estate: '🏛️', property: '🏠' }[e.type] || '💱'}</span><div><small>${Life.dateStr(e.m)} · ${e.type}</small><div>${esc(who(e.from))} → ${esc(who(e.to))}: <b>${tkS(e.amt)}</b></div><div class="muted" style="font-size:12px">${esc(e.note || '')}</div></div></div>`).join('');
     return h;
   },
 
@@ -242,18 +242,18 @@ Object.assign(UI, {
       ${sibs.size ? `<div class="frow"><span>🤝 Siblings (${sibs.size})</span><span class="wrapchips">${[...sibs].map(id => this.chipP(id, Life.get(id) ? Life.get(id).fn : '')).join('')}</span></div>` : ''}
       ${p.due != null && alive ? `<div class="frow"><span>🤰 Expecting</span><span>due ${Life.dateStr(p.due)}</span></div>` : ''}</div>`;
     h += `<div class="section-title">💼 Work & education</div><div class="card" style="text-align:left;align-items:stretch;gap:6px">
-      <div class="frow"><span>Job</span><b>${p.job ? `${JOBS[jt][1]} · ${p.job === 'farm' ? 'Town farms' : BUILDINGS[jt].name}` : st ? (st === 'school' ? 'Student (school)' : 'Student (university)') : alive && Life.age(p) >= LIFE.RETIRE ? 'Retired' : '—'}</b></div>
-      ${p.job ? `<div class="frow"><span>Salary</span><b>${COIN}${Math.round(Life.wageOf(jt, p.edu))}/year</b></div>` : ''}
+      <div class="frow"><span>Job</span><b>${p.job ? `${esc(Life.jobTitle(p))} · ${esc(Life.workplaceName(p))}` : st ? (st === 'school' ? 'Student (school)' : 'Student (university)') : alive && Life.age(p) >= LIFE.RETIRE ? 'Retired' : '—'}</b></div>
+      ${p.job ? `<div class="frow"><span>Pay</span><b>${tk(Life.wageFor(p) / 12)}/month · from ${esc(Life.employerName(p))}</b></div>${p.pay ? `<div class="frow"><span>Last payday</span><b>${Life.dateStr(p.pay[0])} · ${tk(p.pay[1])}</b></div>` : ''}` : ''}
       <div class="frow"><span>Education</span><b>${EDU_NAMES[p.edu]}</b></div></div>`;
     h += `<div class="section-title">🏦 Bank account</div><div class="card bank" style="text-align:left;align-items:stretch;gap:6px">
       <div class="frow"><span>Account</span><b style="font-family:monospace">${p.acct}</b></div>
-      <div class="frow"><span>Balance</span><b class="big">${COIN}${fmt(p.bal)}</b></div>
-      <div class="frow"><span>Income last year</span><b>${COIN}${fmt(p.inc)}</b></div>
-      <div class="frow"><span>Lifetime earnings</span><b>${COIN}${fmt(p.earned)}</b></div>
-      <div class="frow"><span>Taxes paid</span><b>${COIN}${fmt(p.tax)}</b></div></div>`;
+      <div class="frow"><span>Balance</span><b class="big">${tkS(p.bal)}</b></div>
+      <div class="frow"><span>Income last year</span><b>${tkS(p.inc)}</b></div>
+      <div class="frow"><span>Lifetime earnings</span><b>${tkS(p.earned)}</b></div>
+      <div class="frow"><span>Taxes paid</span><b>${tkS(p.tax)}</b></div></div>`;
     h += `<div class="section-title">🏠 Home & property</div><div class="card" style="text-align:left;align-items:stretch;gap:6px">
       <div class="frow"><span>Lives at</span><span>${home ? `<button class="chip" data-act="household" data-id="${home.id}">🏠 ${BUILDINGS[home.type].name} #${home.id}</button> <span class="muted">${home.owner === p.id ? 'owner' : home.owner ? 'family home' : 'renting'}</span>` : alive ? '<span class="chip bad">Homeless</span>' : '—'}</span></div>
-      <div class="frow"><span>Owns</span><span class="wrapchips">${owned.length ? owned.map(b => `<button class="chip" data-act="household" data-id="${b.id}">🔑 ${BUILDINGS[b.type].name} #${b.id} · ${COIN}${fmt(b.value || 0)}${b.forSale ? ' 🏷️' : ''}</button>`).join('') : '<span class="muted">No property</span>'}</span></div>
+      <div class="frow"><span>Owns</span><span class="wrapchips">${owned.length ? owned.map(b => `<button class="chip" data-act="household" data-id="${b.id}">🔑 ${BUILDINGS[b.type].name} #${b.id} · ${tkS(b.value || 0)}${b.forSale ? ' 🏷️' : ''}</button>`).join('') : '<span class="muted">No property</span>'}</span></div>
       ${home ? `<button class="btn btn-sm" data-act="showOnMap" data-id="${home.id}" style="align-self:center">📍 Show home on map</button>` : ''}</div>`;
     h += `<div class="section-title">📖 Life story</div><div class="timeline">${p.ev.slice().reverse().map(([m, t]) => `<div class="tl"><small>${Life.dateStr(m)}</small><div>${esc(t)}</div></div>`).join('')}</div>`;
     return h;
@@ -269,11 +269,11 @@ Object.assign(UI, {
       let h = this.nav.length ? `<button class="btn btn-grey btn-sm" data-act="navBack" style="margin-bottom:8px">‹ Back</button>` : '';
       h += `<div class="card office-hero"><img src="${this.thumb(b.type)}" class="th-img" alt=""><div class="body">
         <div class="nm">${d.name} #${b.id}</div>
-        <div class="muted">${b.cons !== undefined ? '🚧 Under construction' : owner ? '🔑 Privately owned' : '🏛️ Town rental housing'}</div>
-        <div class="row wrap" style="gap:4px;margin-top:4px"><span class="chip">👥 ${res.length}/${Life.capacity(b) || d.pop}</span>${b.value ? `<span class="chip">💎 Value ${COIN}${fmt(b.value)}</span>` : ''}${b.forSale ? `<span class="chip">🏷️ ${COIN}${fmt(b.forSale)}</span>` : ''}${!b.owner ? `<span class="chip">Rent pool ${COIN}${Math.floor(b.rentPool || 0)}</span>` : ''}</div></div></div>`;
+        <div class="muted">${b.cons !== undefined ? '🚧 Under construction' : owner ? '🔑 Privately owned' : '🏛️ State rental housing'}</div>
+        <div class="row wrap" style="gap:4px;margin-top:4px"><span class="chip">👥 ${res.length}/${Life.capacity(b) || d.pop}</span>${b.value ? `<span class="chip">💎 Value ${tkS(b.value)}</span>` : ''}${b.forSale ? `<span class="chip">🏷️ ${tkS(b.forSale)}</span>` : ''}${b.rental ? '<span class="chip">🏘️ Homes for rent</span>' : ''}${b.rentY ? `<span class="chip">Rent earned ${tkS(b.rentY)}</span>` : ''}</div></div></div>`;
       if (owner) h += `<div class="section-title">🔑 Owner</div><div class="row wrap" style="gap:4px">${this.chipP(owner.id)}</div>`;
       h += `<div class="section-title">👪 Residents</div>`;
-      h += res.length ? res.sort((a, c) => a.born - c.born).map(p => `<button class="prow" data-act="cit" data-id="${p.id}"><span class="pe">${this.personEmoji(p)}</span><span class="pn"><b>${esc(Life.name(p))}</b><small>${Life.age(p)} yrs · ${esc(this.statusLine(p))}</small></span><span class="pb">${COIN}${fmt(p.bal)}</span></button>`).join('') : '<p class="muted">Nobody lives here right now.</p>';
+      h += res.length ? res.sort((a, c) => a.born - c.born).map(p => `<button class="prow" data-act="cit" data-id="${p.id}"><span class="pe">${this.personEmoji(p)}</span><span class="pn"><b>${esc(Life.name(p))}</b><small>${Life.age(p)} yrs · ${esc(this.statusLine(p))}</small></span><span class="pb">${tkS(p.bal)}</span></button>`).join('') : '<p class="muted">Nobody lives here right now.</p>';
       h += `<div class="row center" style="margin-top:12px"><button class="btn btn-sm" data-act="showOnMap" data-id="${b.id}">📍 Show on map</button></div>`;
       return h;
     }, { sig: () => `${Life.month()}` });
@@ -284,7 +284,7 @@ Object.assign(UI, {
     const res = Life.residentsOf(b);
     const owner = Life.get(b.owner);
     this.popover(sx, sy, `<h4>${d.name} #${b.id}</h4>
-      <div class="muted">${owner ? '🔑 ' + esc(Life.name(owner)) : '🏛️ Town rental'} · 👥 ${res.length}/${d.pop}${!b.owner ? ` · rent ${COIN}${Math.floor(b.rentPool || 0)}` : ''}</div>
+      <div class="muted">${owner ? '🔑 ' + esc(Life.name(owner)) : '🏛️ State rental'} · 👥 ${res.length}/${d.pop}${!b.owner ? ` · rent ${tkS(Math.floor(b.rentPool || 0))}` : ''}</div>
       <div class="row wrap" style="gap:3px;margin-bottom:8px">${res.slice(0, 6).map(p => `<span class="em" style="font-size:20px">${this.personEmoji(p)}</span>`).join('')}${res.length > 6 ? '…' : ''}</div>
       <div class="row"><button class="btn btn-sm btn-green" data-act="household" data-id="${b.id}">👪 Residents</button><button class="btn btn-sm btn-grey" data-act="moveB" data-id="${b.id}">✋ Move</button></div>`);
   },

@@ -12,7 +12,7 @@ const Workers = {
     const skin = LOOK.skin[look[0] % 5], hair = o.old ? '#d6d6d6' : LOOK.hair[look[1] % 5], shirt = LOOK.shirt[look[2] % 8];
     const pants = PANTS[look[1] % PANTS.length], dress = DRESS[look[2] % DRESS.length];
     const t = o.t || 0, pose = o.pose || 'walk';
-    const s = (o.kid ? 0.7 : 1) * (o.scale || 1);
+    const s = (o.kid ? 0.72 : 1) * (o.scale || 1) * 1.3;   // people are drawn a bit larger than life so their work is easy to see
     const walk = pose === 'walk' || pose === 'carry';
     const swing = walk ? Math.sin(t) : 0;
     ctx.save();
@@ -24,8 +24,16 @@ const Workers = {
     // legs
     ctx.lineCap = 'round';
     ctx.strokeStyle = o.fem && !o.kid ? skin : pants; ctx.lineWidth = 1.9;
-    ctx.beginPath(); ctx.moveTo(-0.8, -6); ctx.lineTo(-0.8 + swing * 1.6, 0); ctx.moveTo(0.9, -6); ctx.lineTo(0.9 - swing * 1.6, 0); ctx.stroke();
-    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-1.6 + swing * 1.6, -0.6, 2, 1.2); ctx.fillRect(0.1 - swing * 1.6, -0.6, 2, 1.2);
+    if (pose === 'sit' || pose === 'sew' || pose === 'read') {
+      // seated on a low stool: thighs forward, shins down
+      ctx.fillStyle = '#8a5a32'; ctx.fillRect(-3, -4.2, 5, 1.2); ctx.fillRect(-2.6, -3, 0.8, 3); ctx.fillRect(1, -3, 0.8, 3);
+      ctx.beginPath(); ctx.moveTo(-0.8, -5); ctx.lineTo(3, -5); ctx.lineTo(3.2, 0); ctx.moveTo(0.9, -5); ctx.lineTo(4.2, -5); ctx.lineTo(4.4, 0); ctx.stroke();
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(2.6, -0.6, 2, 1.2); ctx.fillRect(3.8, -0.6, 2, 1.2);
+      ctx.translate(0, 1.2);
+    } else {
+      ctx.beginPath(); ctx.moveTo(-0.8, -6); ctx.lineTo(-0.8 + swing * 1.6, 0); ctx.moveTo(0.9, -6); ctx.lineTo(0.9 - swing * 1.6, 0); ctx.stroke();
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-1.6 + swing * 1.6, -0.6, 2, 1.2); ctx.fillRect(0.1 - swing * 1.6, -0.6, 2, 1.2);
+    }
     ctx.translate(bend, 0);
     if (o.fem) { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(-0.6, -14.5, 3.3, 4.6, 0, 0, 7); ctx.fill(); }
     // torso
@@ -90,6 +98,34 @@ const Workers = {
       hand(hx, hy);
       ctx.strokeStyle = '#7a4e2d'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 3, hy - 3 + a * 6); ctx.stroke();
       ctx.strokeStyle = '#7f8c8d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(hx + 1, hy - 5 + a * 6); ctx.quadraticCurveTo(hx + 4, hy - 4 + a * 6, hx + 5.5, hy - 1 + a * 6); ctx.stroke();
+    } else if (pose === 'stir') {
+      const a = Math.sin(t * 1.2) * 1.2;
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4 + a, -7.5); ctx.stroke();
+      hand(-3, -7.2); hand(4 + a, -7.5);
+      ctx.strokeStyle = '#7a4e2d'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(4 + a, -7.5); ctx.lineTo(5.5 + a * 0.5, -3); ctx.stroke();
+    } else if (pose === 'hang') {
+      const a = Math.sin(t * 0.8);
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-1.5, -17.5 - a); ctx.moveTo(2.4, -11.8); ctx.lineTo(3.2, -17.5 + a); ctx.stroke();
+      hand(-1.5, -17.7 - a); hand(3.2, -17.7 + a);
+    } else if (pose === 'talk') {
+      const a = Math.sin(t * 1.5);
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4.5, -10 - a * 1.5); ctx.stroke();
+      hand(-3, -7.2); hand(4.5, -10 - a * 1.5);
+    } else if (pose === 'survey') {
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4, -10); ctx.stroke();
+      hand(-3, -7.2); hand(4, -10);
+      for (let k = 0; k < 6; k++) { ctx.fillStyle = k % 2 ? '#ffffff' : '#e53935'; ctx.fillRect(4.6, -20 + k * 3.4, 1.2, 3.4); }
+    } else if (pose === 'sell') {
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(1.5, -8.5); ctx.moveTo(2.4, -11.8); ctx.lineTo(4.5, -8.8); ctx.stroke();
+      hand(1.5, -8.5); hand(4.5, -8.8);
+    } else if (pose === 'sew' || pose === 'read') {
+      const a = pose === 'sew' ? Math.sin(t * 3) * 0.6 : 0;
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(2.5, -8.6 + a); ctx.moveTo(2.4, -11.8); ctx.lineTo(4.8, -8.6 - a); ctx.stroke();
+      hand(2.5, -8.6 + a); hand(4.8, -8.6 - a);
+      if (pose === 'read') { ctx.fillStyle = '#f4f1e6'; ctx.fillRect(1.6, -12.4, 4.6, 4); ctx.fillStyle = '#9aa0a6'; for (let k = 0; k < 3; k++) ctx.fillRect(2.1, -11.6 + k * 1.1, 3.4, 0.4); }
+    } else if (pose === 'sit') {
+      ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(1.5, -7.6); ctx.moveTo(2.4, -11.8); ctx.lineTo(3.5, -7.6); ctx.stroke();
+      hand(1.5, -7.5); hand(3.5, -7.5);
     } else if (pose === 'wave') {
       const a = Math.sin(t * 2) * 1.5;
       ctx.beginPath(); ctx.moveTo(-2.4, -11.8); ctx.lineTo(-3, -7.4); ctx.moveTo(2.4, -11.8); ctx.lineTo(4 + a, -15); ctx.stroke();
