@@ -884,7 +884,7 @@ const UI = {
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v9.4.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v9.5.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {

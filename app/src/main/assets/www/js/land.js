@@ -291,6 +291,8 @@ Object.assign(Life, {
       const ok = types.filter(t => this.buildCost(t) <= budget);
       if (!ok.length) return null;
       const fit = ok.filter(t => BUILDINGS[t].pop >= need).sort((a, b) => this.buildCost(a) - this.buildCost(b));
+      // well-off families choose a better home than the cheapest that fits
+      if (fit.length && (h.cls ?? 1) >= 3) { const nice = fit.filter(t => this.buildCost(t) <= budget * 0.6); if (nice.length) return nice[nice.length - 1]; }
       return fit.length ? fit[0] : ok.sort((a, b) => BUILDINGS[b].pop - BUILDINGS[a].pop)[0];
     };
     if (types.length) {
@@ -351,7 +353,7 @@ Object.assign(Life, {
     const crowded = this.living.filter(p => !p.home).length + Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house' && this.residentsOf(b).length > this.capacity(b)).length * 2;
     if (crowded < 4) return;
     // the biggest rental building the richest landlord can afford
-    const types = ['highrise', 'apartment', 'tower', 'duplex', 'townhouse', 'bungalow', 'cabin'].filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
+    const types = ['condo', 'highrise', 'apartment', 'tower', 'duplex', 'rowhouse', 'townhouse', 'bungalow', 'cabin'].filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
     if (!types.length) return;
     const invOf = t => this.buildCost(t) + this.landPrice() * 4 * 1.2;
     const p = this.living.filter(x => this.ageM(x) >= 30 * 12 && this.ageM(x) < 70 * 12 && (x.cls ?? 1) >= 3 && x.bal > invOf(types[types.length - 1]) * 1.6 && !x.plan).sort((a, b) => b.bal - a.bal)[0];
@@ -426,7 +428,7 @@ Object.assign(Life, {
       if (this.businessesOf(p).length >= 2 || L.permits.some(x => x.by === p.id && x.st === 'pending')) continue;
       if (p.rej && m - p.rej < 36) continue;
       // the market decides: shortages and good margins make people want to start something
-      if (R.rnd() > (0.01 + (p.tr[0] - 45) / 3000) * (1 + jobless * 4) * (1 + Math.max(0, bestOpp) * 2)) continue;
+      if (R.rnd() > (0.018 + (p.tr[0] - 45) / 2000) * (1 + jobless * 4) * (1 + Math.max(0, bestOpp) * 2) * (1 + this.livingCount / 400)) continue;
       const funds = p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5 + (this.loanRoom ? this.loanRoom(p) : 0);
       const ownLand = Land.holding(p).vacant;
       const civic = ['school', 'hospital', 'library', 'cinema', 'mine'];
@@ -436,7 +438,11 @@ Object.assign(Life, {
       if (!options.length) continue;
       const own = this.jobType(p);
       // what pays best and what the town lacks most; people prefer their own trade if it pays
-      const type = options.includes(own) && opp[own] > 0.1 && R.rnd() < 0.5 ? own : options.map(t => [t, opp[t] + R.rnd() * 0.3]).sort((x, y) => y[1] - x[1])[0][0];
+      // many of one kind already: less attractive; a kind the town doesn't have yet: a little more (people copy success, but also try new things)
+      // the well-off invest in bigger, more modern enterprises
+      const big = (p.cls ?? 1) >= 3 ? t => Math.min(1, this.bizCost(t) / 8000) * 0.8 : () => 0;
+      const score = t => (opp[t] > 0 ? opp[t] / (1 + 0.6 * (counts[t] || 0)) + (counts[t] ? 0 : 0.4) + big(t) : opp[t]) + R.rnd() * 0.6;
+      const type = options.includes(own) && opp[own] > 0.1 && R.rnd() < 0.5 ? own : options.map(t => [t, score(t)]).sort((x, y) => y[1] - x[1])[0][0];
       const d = BUILDINGS[type];
       const name = `${p.ln} ${PRIVATE_NAMES[type] || d.name}`;
       // land first: their own (or parents') land, otherwise buy a plot now

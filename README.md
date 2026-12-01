@@ -2,7 +2,16 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.4.0.apk`](dist/MRB-World-v9.4.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.5.0.apk`](dist/MRB-World-v9.5.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.5: better homes, modern factories, new businesses, and buying and selling
+- **5 better homes:** *Brick Row House* (level 3), *Two-storey Family Home* with balcony and car porch (7), *Smart Eco Home* with solar roof and green wall (12), *Luxury Villa* with a pool and palm trees (15), and the 14-floor *Condominium Tower* that landlords build to rent out (18). Well-off families now choose a nicer home than the cheapest that fits.
+- **7 factories:** Jute Mill, Food Processing Plant (biscuits & snacks from grain and sugar), Printing Press, Cement Factory, Pharmaceutical Factory, Bicycle & Motorbike Factory, Electronics Assembly Plant.
+- **7 businesses:** Coaching Centre, Book & Stationery Shop, Fitness Gym, Diagnostic Centre, Motorbike Showroom, IT & Software Firm, and a 3×3 Shopping Mall.
+- **New goods in the market:** biscuits & snacks, medicines, bicycles & motorbikes, books & stationery, and internet & mobile services. Families need them, and what the town can't make is imported, so citizens open the businesses that make them. When choosing a business, people now prefer kinds the town lacks, and the well-off invest in bigger enterprises.
+- **Businesses are bought and sold:** an owner who retires, or whose business keeps losing money, puts it up for sale. An entrepreneur with savings buys it, pays stamp duty, takes over the land and runs it under the family name. Unsold, the price comes down. The government can buy a business that is for sale (**🏛️ State buys it**) and run it as a state enterprise; the cost is booked as *Businesses bought by the state*.
+- **Families move up:** families who have done well build a better home and move in; their old house goes up for sale and another family buys it.
+- The government can build every new building from the Shop.
 
 ## What's new in 9.4: a huge island, owners, roads to new plots
 - **A much bigger island:** the map is now 128×128 tiles (it was 80×80), with far more forest, longer rivers, a second lake with an island and more ponds. Existing towns move to the middle of the new map automatically, and their buildings, land owners, water, permits and plans move with them.
