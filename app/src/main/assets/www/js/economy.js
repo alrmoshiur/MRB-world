@@ -253,6 +253,7 @@ const Market = {
       if (b.priv || b.cons !== undefined) continue;
       const n = (Life.workers.get(b.id) || []).length;
       if (b.type === 'hospital') freeHealth += n * 45;
+      if (b.type === 'clinic') freeHealth += n * 30;
       if (b.type === 'school') freeSchool += n * 25;
     }
     /* 2) construction: bricks for the mine, wages for building workers */

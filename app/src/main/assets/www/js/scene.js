@@ -124,7 +124,7 @@ const Scene = {
       if (b.type === 'hospital') { staff.slice(0, 3).forEach((p, i) => add(p, b, i === 2 ? 'chat' : 'stand', b.gx + d.w * (0.3 + i * 0.25), b.gy + d.h + 0.2, { vest: '#ffffff' })); continue; }
       if (b.type === 'police') { staff.slice(0, 2).forEach((p, i) => add(p, b, i ? 'wave' : 'stand', b.gx + d.w * (0.4 + i * 0.3), b.gy + d.h + 0.2, { vest: '#2d4f80', cap: '#1d3557' })); continue; }
       if (b.type === 'firehouse') { staff.slice(0, 3).forEach((p, i) => add(p, b, i === 2 ? 'water' : 'stand', b.gx + d.w * (0.3 + i * 0.25), b.gy + d.h + 0.2, { vest: '#c0392b', helmet: true, helmetCol: '#c0392b' })); continue; }
-      if (d.animal) { staff.slice(0, 2).forEach((p, i) => add(p, b, i ? 'carry' : 'ranch', b.gx + 1.6 + i * 0.6, b.gy + 0.9 + i * 0.8, { strawHat: true, span: 0.5 })); continue; }
+      if (d.animal || d.cat === 'farm') { staff.slice(0, 2).forEach((p, i) => add(p, b, i ? 'carry' : 'ranch', b.gx + 1.6 + i * 0.6, b.gy + 0.9 + i * 0.8, { strawHat: true, span: 0.5 })); continue; }
       if (d.cat === 'factory' || b.type === 'barn' || b.type === 'orders') {
         add(staff[0], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.2, { span: 1.1, vest: '#2e86de' });
         if (staff[1]) add(staff[1], b, 'hammer', b.gx + d.w * 0.85, b.gy + d.h + 0.15, { vest: '#2e86de' });
@@ -132,7 +132,7 @@ const Scene = {
         if (staff[3]) add(staff[3], b, 'stand', b.gx + d.w * 0.2, b.gy + d.h + 0.2, { vest: '#2e86de' });
         continue;
       }
-      if (d.biz) {
+      if (d.biz || d.cat === 'business') {
         add(staff[0], b, 'sell', b.gx + d.w * 0.35, b.gy + d.h + 0.18, { vest: '#ffffff', counter: true });
         if (staff[1]) add(staff[1], b, 'sweep', b.gx + d.w * 0.75, b.gy + d.h + 0.16, { vest: '#ffffff' });
         if (staff[2]) add(staff[2], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.35, { span: 0.6 });

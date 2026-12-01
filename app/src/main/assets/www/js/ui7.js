@@ -6,10 +6,10 @@ const CHAIN_VIEW = [
   ['🌾 Farming', ['grain', 'veg', 'fruit', 'sugar', 'cotton']],
   ['🐄 Livestock', ['feed', 'milk', 'eggs', 'meat', 'wool', 'honey']],
   ['🏭 Food processing', ['bread', 'dairy', 'sweets', 'juice', 'spice']],
-  ['🧵 Textiles & goods', ['cloth', 'clothes', 'soap', 'toys', 'bricks']],
+  ['🧵 Textiles & goods', ['cloth', 'clothes', 'soap', 'toys', 'furniture', 'gadgets', 'bricks']],
   ['🛎️ Services', ['meals', 'street', 'health', 'schooling', 'leisure']],
 ];
-const PRODUCER_NAME = { crops: 'Farms (state fields, family farms, farmers)', coop: 'Chicken Coop', cowshed: 'Cow Pasture', sheepfold: 'Sheep Meadow', pigsty: 'Pig Farm', apiary: 'Bee Garden', feedmill: 'Feed Mill', bakery: 'Bakery', dairy: 'Dairy', sweets: 'Sweet Shop', juicebar: 'Juice Bar', textile: 'Textile Mill', boutique: 'Boutique', tailor: 'Tailors', toyfactory: 'Toy Factory', toystore: 'Toy Store', soapworks: 'Soap Works', grocery: 'Grocery', mine: 'Mine', cafe: 'Café', fastfood: 'Fast Food', grill: 'Grill', restaurant: 'Restaurant', hotel: 'Hotel', spa: 'Spa', cinema: 'Cinema', library: 'Library', hospital: 'Clinic', school: 'Private School', street: 'Vendors, tea stalls & rickshaws' };
+const PRODUCER_NAME = { crops: 'Farms (state fields, family farms, farmers)', coop: 'Chicken Coop', cowshed: 'Cow Pasture', sheepfold: 'Sheep Meadow', pigsty: 'Pig Farm', apiary: 'Bee Garden', feedmill: 'Feed Mill', bakery: 'Bakery', dairy: 'Dairy', sweets: 'Sweet Shop', juicebar: 'Juice Bar', textile: 'Textile Mill', boutique: 'Boutique', tailor: 'Tailors', toyfactory: 'Toy Factory', toystore: 'Toy Store', soapworks: 'Soap Works', grocery: 'Grocery', mine: 'Mine', cafe: 'Café', fastfood: 'Fast Food', grill: 'Grill', restaurant: 'Restaurant', hotel: 'Hotel', spa: 'Spa', cinema: 'Cinema', library: 'Library', hospital: 'Clinic', school: 'Private School', street: 'Vendors, tea stalls & rickshaws', fishery: 'Fish Farm', goatfarm: 'Goat Farm', oilmill: 'Oil Mill', brickfield: 'Brick Kiln', garments: 'Garment Factory', furniture: 'Furniture Workshop', pharmacy: 'Pharmacy', supermarket: 'Supermarket', electronics: 'Electronics Shop', bazaar: 'Bazaar' };
 
 Object.assign(UI, {
   goodState(g) {

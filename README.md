@@ -2,7 +2,18 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v8.2.0.apk`](dist/MRB-World-v8.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v8.3.0.apk`](dist/MRB-World-v8.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 8.3: more buildings, and state buildings open by themselves
+
+- **Fixed: state buildings stuck under construction.** Police stations, hospitals, schools and other buildings the state built stayed under construction forever, because they still waited for the old "tap to finish" step. They now open by themselves when their construction time is over; buildings already stuck in a saved town open right away.
+- **16 new buildings**, for citizens (with a permit) and for the state (Government › Public works › Build):
+  - **Homes:** Tin House (the cheapest home, for poor families), Duplex, Apartment Block (36 people), High-rise Apartments (70 people). Landlords now build the biggest rental building they can afford.
+  - **Farms:** Fish Farm (meat & fish), Goat Farm (milk and meat).
+  - **Factories:** Oil Mill (mustard oil & spices from grain), Brick Kiln (bricks for construction), Garment Factory (clothes from cloth, many jobs), Furniture Workshop.
+  - **Shops:** Pharmacy (doctor visits), Supermarket, Electronics Shop, Bazaar (a covered market full of traders).
+  - **Community:** Community Clinic (free doctor visits), Mosque (happiness).
+- **Two new goods:** furniture and phones & electronics. Families buy them when they can afford comforts.
 
 ## What's new in 8.2: inheritance and forests
 

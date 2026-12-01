@@ -341,12 +341,14 @@ Object.assign(Life, {
     if (m - (L.lastLandlord || -99) < 18 || R.rnd() > 0.2) return;
     const crowded = this.living.filter(p => !p.home).length + Game.s.buildings.filter(b => BUILDINGS[b.type].cat === 'house' && this.residentsOf(b).length > this.capacity(b)).length * 2;
     if (crowded < 4) return;
-    const types = ['townhouse', 'tower', 'bungalow', 'cabin'].filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
+    // the biggest rental building the richest landlord can afford
+    const types = ['highrise', 'apartment', 'tower', 'duplex', 'townhouse', 'bungalow', 'cabin'].filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
     if (!types.length) return;
-    const type = types[0];
-    const inv = this.buildCost(type) + this.landPrice() * 4 * 1.2;
-    const p = this.living.filter(x => this.ageM(x) >= 30 * 12 && this.ageM(x) < 70 * 12 && (x.cls ?? 1) >= 3 && x.bal > inv * 1.6 && !x.plan).sort((a, b) => b.bal - a.bal)[0];
+    const invOf = t => this.buildCost(t) + this.landPrice() * 4 * 1.2;
+    const p = this.living.filter(x => this.ageM(x) >= 30 * 12 && this.ageM(x) < 70 * 12 && (x.cls ?? 1) >= 3 && x.bal > invOf(types[types.length - 1]) * 1.6 && !x.plan).sort((a, b) => b.bal - a.bal)[0];
     if (!p) return;
+    const type = types.find(t => p.bal > invOf(t) * 1.6);
+    if (!type) return;
     let spot = Land.findPlot(p, type, { ownOnly: true });
     if (!spot) {
       spot = Land.findPlot(p, type, {});
