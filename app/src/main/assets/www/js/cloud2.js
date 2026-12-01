@@ -67,13 +67,13 @@ Object.assign(Cloud, {
 
   /* ---------- MRB server: auto connect, verify, load ---------- */
   serverUrl(u) { return this.apiUrl(u || this.cfg().srv.url || DEFAULT_SERVER); },
-  async autoConnect(url) {
+  async autoConnect(url, password) {
     const c = this.cfg();
     c.srv.url = this.serverUrl(url);
     let reg;
     await this.as('server', async () => {
       c.townId = ''; c.token = '';
-      reg = await this.sreq('register', {}, { name: Game.s.town || 'My Town' });
+      reg = await this.sreq('register', {}, Object.assign({ name: Game.s.town || 'My Town' }, password ? { password } : {}));
       c.townId = reg.town_id; c.token = reg.token;
     });
     c.srv.id = reg.town_id; c.srv.key = reg.token; c.srv.on = true; c.srv.created = Date.now();
@@ -87,12 +87,19 @@ Object.assign(Cloud, {
     const keep = { url: c.srv.url, id: c.srv.id, key: c.srv.key };
     c.srv.url = this.serverUrl(url); c.srv.id = id.trim().toLowerCase(); c.srv.key = key.trim();
     try { return await this.as('server', () => this.sreq('verify', { id: c.srv.id, key: c.srv.key })); }
-    finally { Object.assign(c.srv, keep); }
+    catch (e) {
+      if (/unknown action/i.test(e.message)) {
+        // an older server: check by reading the profile instead
+        const j = await this.as('server', () => this.sreq('export', { id: c.srv.id }, null, true));
+        return { name: j.name, date: '', population: (j.citizens || []).filter(x => x.alive).length, updated: '—', hasState: !!j.state, old: true };
+      }
+      throw e;
+    } finally { Object.assign(c.srv, keep); }
   },
   async loadProfile(url, id, key) {
     const c = this.cfg();
     const fb = Object.assign({}, c.fb);
-    const srv = { url: this.serverUrl(url), id: id.trim().toLowerCase(), key: key.trim().toUpperCase(), on: true };
+    const srv = { url: this.serverUrl(url), id: id.trim().toLowerCase(), key: key.trim(), on: true };
     const n = await this.restore({ provider: 'server', server: srv.url, townId: srv.id, token: srv.key });
     const c2 = this.cfg();
     c2.srv = srv; c2.fb = fb;
@@ -188,17 +195,32 @@ Object.assign(UI, {
   },
 });
 Object.assign(UI.acts, {
-  async cloudAuto() {
+  async cloudAuto(d) {
     const inp = document.getElementById('cl-server');
+    const url = inp ? inp.value : (UI.cloudDraft || {})['cl-server'] || '';
+    const pw = d && d.pw ? (document.getElementById('cl-adminpw') || {}).value || '' : '';
+    if (d && d.pw) UI.closeModal();
     UI.toast('Creating your game profile…', '⚡');
     try {
-      const r = await Cloud.autoConnect(inp ? inp.value : '');
+      const r = await Cloud.autoConnect(url, pw);
       Audio2.play('unlock'); UI.showKey = true;
       UI.showModal(`<div class="ribbon">Connected</div><p>Your game profile was created on the server. Write these down — you need both to load this town again on any phone.</p>
         <div class="card" style="gap:6px"><div class="muted">Game ID</div><b style="font-family:monospace;font-size:22px;user-select:text;-webkit-user-select:text">${esc(r.id)}</b>
         <div class="muted">Secret key</div><b style="font-family:monospace;font-size:20px;user-select:text;-webkit-user-select:text">${esc(r.key)}</b></div>
         <div class="actions"><button class="btn btn-grey" data-act="cloudCopy">📋 Copy</button><button class="btn btn-green" data-act="closeModal">Done</button></div>`);
-    } catch (e) { Audio2.play('error'); UI.toast(e.message, '⚠️', true); Cloud.err.server = e.message; }
+    } catch (e) {
+      Audio2.play('error');
+      if (/password/i.test(e.message)) {
+        // the website still runs an older MRB World server (or open registration is switched off): it asks for the admin password once
+        UI._autoUrl = url;
+        Cloud.err.server = 'The server asked for the admin password. Upload the new api.php, index.php and schema.sql from the mrbworld server folder to your website to connect without a password.';
+        UI.showModal(`<div class="ribbon">Admin password</div><p style="font-size:13px">${pw ? '❌ That password was not accepted. ' : ''}Your website's MRB World server asks for the <b>admin password</b> to create a game profile. It is running an older version, or open registration is switched off.</p>
+          <input id="cl-adminpw" class="text" type="password" placeholder="Admin password" autocomplete="current-password">
+          <p class="muted" style="font-size:11px">Needed only once. To connect without a password in future, upload the new <b>api.php</b>, <b>index.php</b> and <b>schema.sql</b> to your website's mrbworld folder.</p>
+          <div class="actions"><button class="btn btn-grey" data-act="closeModal">Cancel</button><button class="btn btn-green" data-act="cloudAuto" data-pw="1">⚡ Connect</button></div>`);
+        setTimeout(() => { const el = document.getElementById('cl-adminpw'); if (el) el.focus(); }, 100);
+      } else { UI.toast(e.message, '⚠️', true); Cloud.err.server = e.message; }
+    }
     UI.renderPanel(false);
   },
   async cloudTest() {
@@ -219,7 +241,7 @@ Object.assign(UI.acts, {
     UI.loadId = document.getElementById('cl-lid').value; UI.loadKey = document.getElementById('cl-lkey').value;
     if (!UI.loadId || !UI.loadKey) { UI.toast('Enter the Game ID and the secret key', '🔑', true); return; }
     const srvEl = document.getElementById('cl-server');
-    try { const j = await Cloud.verify(srvEl ? srvEl.value : '', UI.loadId, UI.loadKey); UI.loadInfo = { ok: true, msg: `✅ ${j.name} · ${j.date || 'new'} · ${j.population} people · last saved ${j.updated} UTC${j.hasState ? '' : ' (no game saved yet)'}` }; }
+    try { const j = await Cloud.verify(srvEl ? srvEl.value : '', UI.loadId, UI.loadKey); UI.loadInfo = { ok: true, msg: `✅ ${j.name} · ${j.date || 'new'} · ${j.population} people ${j.updated ? ' · last saved ' + j.updated + ' UTC' : ''}${j.hasState ? '' : ' (no game saved yet)'}` }; }
     catch (e) { UI.loadInfo = { ok: false, msg: e.message }; }
     UI.renderPanel(false);
   },
