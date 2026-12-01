@@ -2,7 +2,16 @@
 
 A cozy town-building and farming game for Android. Grow crops, raise animals, run factories, deliver orders and expand your island into the town of your dreams.
 
-**Download:** [`dist/MRB-World-v4.0.0.apk`](dist/MRB-World-v4.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v5.0.0.apk`](dist/MRB-World-v5.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 5.0: a town at work
+
+- **Visible work:** citizens are shown doing their jobs: farmers hoeing fields and family farms, builders in hard hats on every construction site, factory hands carrying crates, shopkeepers sweeping and greeting, ranchers with buckets, and children playing in the schoolyard. Each figure is a real citizen (tap for their profile), and coin pop-ups show what they earn.
+- **Doors, not vanishing:** walkers come out of their home's door and go into their destination through its door.
+- **Find on map:** every profile has a 📍 button that moves the camera to that person and follows them.
+- **Premium design:** gardens around homes (lawn, stepping stones, hedges, flowers, mailbox), tiled roofs with ridge caps, framed windows with mullions and sills, panelled doors with steps and lamps, textured asphalt with kerbs, paved sidewalks and edge lines, natural grass, leafy trees.
+- **Friendlier HUD:** labelled side buttons, a live town news ticker, a cloud-status dot on Settings, and a one-time "What's new" guide.
+- **Online database:** Firebase now also stores enterprises and permits, and the Firebase dashboard shows wealth class, current activity, cars and enterprises. The MySQL server has a 🩺 Test connection button with clear error messages, uses preflight-free requests that work behind strict hosting firewalls, and the admin page explains how to connect when no town exists yet.
 
 ## What's new in 4.0: a society that runs itself
 
@@ -90,6 +99,8 @@ app/src/main/assets/www/   The game (HTML5 canvas + JS, no external dependencies
   js/db.js                 IndexedDB storage + Firebase Realtime Database sync
   js/sprites.js, sprites2.js  Procedural isometric art (all art is drawn in code)
   js/render.js             Camera, terrain, depth-sorted drawing, effects
+  js/commute.js, workers.js  Commuting citizens & cars, visible work scenes, roads
+  js/art3.js               Premium art: windows, doors, roofs, gardens, grass, asphalt
   js/world.js              Day/night, weather, traffic, boats, birds, the Mayor
   js/input.js              Touch/mouse: tap, drag-harvest, pan, pinch
   js/ui.js, ui2.js, ui3.js HUD, shop, panels, Mayor's Office, citizens registry & profiles, cloud

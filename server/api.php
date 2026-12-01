@@ -42,7 +42,7 @@ function checkPassword(string $pw): bool {
 /** Reading a town needs the admin login or that town's secret key. */
 function requireRead(string $town): void {
     if (isAdmin()) return;
-    $tok = $_SERVER['HTTP_X_TOWN_TOKEN'] ?? '';
+    $tok = townKey();
     if ($tok) {
         $st = db()->prepare('SELECT token_hash FROM mrb_towns WHERE id = ?');
         $st->execute([$town]);
@@ -100,6 +100,17 @@ function install(): void {
     @file_put_contents($flag, date('c'));
 }
 
+/** The town key may come as a header, a query parameter or inside the JSON body (avoids CORS preflights). */
+function townKey(): string {
+    static $k = null;
+    if ($k !== null) return $k;
+    $k = (string)($_SERVER['HTTP_X_TOWN_TOKEN'] ?? ($_GET['key'] ?? ''));
+    if ($k === '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        $d = json_decode(file_get_contents('php://input') ?: '', true);
+        if (is_array($d) && isset($d['_key'])) $k = (string)$d['_key'];
+    }
+    return $k;
+}
 function body(): array {
     $raw = file_get_contents('php://input') ?: '';
     if (strlen($raw) > 24 * 1024 * 1024) fail('Request too large', 413);
@@ -113,7 +124,7 @@ function townId(): string {
     return $id;
 }
 function requireToken(string $town): array {
-    $tok = $_SERVER['HTTP_X_TOWN_TOKEN'] ?? '';
+    $tok = townKey();
     $st = db()->prepare('SELECT * FROM mrb_towns WHERE id = ?');
     $st->execute([$town]);
     $row = $st->fetch();

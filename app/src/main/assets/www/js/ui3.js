@@ -302,13 +302,16 @@ Object.assign(UI, {
         h += `<div class="card" style="text-align:left;align-items:stretch;gap:8px">
           <div class="row between"><span class="nm">🐬 Your MySQL database</span>${badge}</div>
           <div class="muted" style="font-size:12px">Citizens, families, bank accounts, homes, news and the land ledger are stored live in your MySQL database through the MRB World server API on your website.</div>
-          <label class="lbl">Server address</label><input id="cl-server" class="text" placeholder="https://capacanbd.com/mrbworld" value="${esc((c.server || 'https://capacanbd.com/mrbworld').replace(/\/api\.php$/, ''))}">
+          <label class="lbl">Server address</label><input id="cl-server" class="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://yourwebsite.com/mrbworld" value="${esc((c.server || '').replace(/\/api\.php$/, ''))}">
+          <div class="muted" style="font-size:12px">Type the exact address you open in your browser to see the MRB World admin page.</div>
+          ${this.cloudTest ? `<div class="chip ${this.cloudTest.ok ? 'ok' : 'bad'}" style="white-space:normal;text-align:left">${this.cloudTest.ok ? '✅' : '⚠️'} ${esc(this.cloudTest.msg)}</div>` : ''}
           ${!(c.townId && c.provider === 'server') ? `<label class="lbl">Admin password (only needed once, to register this town)</label><input id="cl-pass" class="text" type="password" placeholder="••••••••">` : ''}
           ${c.townId && c.provider === 'server' ? `<label class="lbl">Town ID</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:14px;justify-content:center">${esc(c.townId)}</div>
           <label class="lbl">Secret key (keep private — needed to load this town on another phone)</label><div class="chip" style="user-select:text;-webkit-user-select:text;font-size:11px;word-break:break-all;justify-content:center">${esc(c.token || '')}</div>` : ''}
           ${c.lastSync && c.provider === 'server' ? `<div class="muted" style="font-size:12px">Last sync: ${new Date(c.lastSync).toLocaleTimeString()} · ${c.lastCount || 0} citizen records</div>` : ''}
           ${Cloud.lastError && c.provider === 'server' ? `<div class="chip bad" style="white-space:normal">${esc(Cloud.lastError)}</div>` : ''}
           <div class="row wrap center" style="gap:8px;margin-top:4px">
+            <button class="btn btn-sm" data-act="cloudTest">🩺 Test connection</button>
             <button class="btn btn-green btn-sm" data-act="cloudConnect">${live ? '🔄 Sync now' : '🔗 Connect & upload'}</button>
             ${live && Cloud.dashboardUrl() ? `<button class="btn btn-sm" data-act="cloudDash">🌐 Web dashboard</button>` : ''}
             ${live ? '<button class="btn btn-red btn-sm" data-act="cloudOff">Disconnect</button>' : ''}</div></div>
@@ -390,6 +393,14 @@ Object.assign(UI.acts, {
   zoneTool() { Audio2.play('click'); UI.enterZone(); },
   zoneToggle() { UI.zoneErase = !UI.zoneErase; UI.updateZoneBar(); Audio2.play('click'); },
   openCloud() { UI.openCloud(); },
+  async cloudTest() {
+    const server = $('#cl-server').value.trim();
+    if (!server) { UI.toast('Enter your server address first', '🐬', true); return; }
+    UI.cloudTest = { ok: true, msg: 'Testing…' }; UI.renderPanel(false);
+    UI.cloudTest = await Cloud.test(server);
+    Audio2.play(UI.cloudTest.ok ? 'unlock' : 'error');
+    UI.renderPanel(false);
+  },
   cloudTab(d) { UI.cloudTab = d.k; UI.renderPanel(false); Audio2.play('click'); },
   cloudDash() { const u = Cloud.dashboardUrl(); if (!u) return; if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(u); else window.open(u, '_blank'); },
   async cloudConnect() {

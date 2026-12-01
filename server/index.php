@@ -107,9 +107,19 @@ async function loadTowns() {
   const { towns } = await api('towns');
   if (!town && towns[0]) town = towns[0].id;
   $('town').innerHTML = towns.map(t => `<option value="${t.id}" ${t.id === town ? 'selected' : ''}>${esc(t.name)} · ${t.population} people</option>`).join('') || '<option>No towns yet</option>';
+  if (!towns.length) {
+    const addr = location.origin + location.pathname.replace(/index\.php$/, '').replace(/\/$/, '');
+    $('stats').innerHTML = '';
+    $('panel').innerHTML = `<h2 style="margin-top:0">📱 Connect your game</h2>
+      <p>No town has been connected yet. In the MRB World app open <b>⚙️ Settings › ☁️ Online database › MRB Server (MySQL)</b> and enter:</p>
+      <p><b>Server address</b><br><input readonly value="${esc(addr)}" style="width:100%;font-size:17px" onclick="this.select()"></p>
+      <p><b>Admin password</b><br>the same password you used to log in here.</p>
+      <p>Tap <b>🩺 Test connection</b> — it should say “database OK” — then <b>🔗 Connect &amp; upload</b>. Your town appears here within a minute.</p>`;
+    $('news').innerHTML = '';
+  }
 }
 async function refresh() {
-  if (!town) return;
+  if (!town) { await loadTowns(); if (!town) return; }
   localStorage.setItem('mrbTown', town);
   const [t, n] = await Promise.all([api('town'), api('news', { limit: 80 })]);
   const m = t.town.meta || {};

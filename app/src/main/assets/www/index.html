@@ -30,12 +30,12 @@
 
   <!-- Left column -->
   <div id="hud-left">
-    <button class="rbtn quest-btn" id="btn-quests"><span>📜</span><i class="badge" id="badge-quests"></i></button>
+    <button class="rbtn quest-btn" id="btn-quests"><span>📜</span><em>Quests</em><i class="badge" id="badge-quests"></i></button>
     <div id="quest-mini" class="quest-mini"></div>
-    <button class="rbtn small" id="btn-ach"><span>🏆</span><i class="badge" id="badge-ach"></i></button>
-    <button class="rbtn small" id="btn-permits"><span>📝</span><i class="badge" id="badge-permits"></i></button>
-    <button class="rbtn small" id="btn-daily"><span>🎁</span><i class="badge dot" id="badge-daily"></i></button>
-    <button class="rbtn small" id="btn-settings"><span>⚙️</span></button>
+    <button class="rbtn small" id="btn-ach"><span>🏆</span><em>Awards</em><i class="badge" id="badge-ach"></i></button>
+    <button class="rbtn small" id="btn-permits"><span>📝</span><em>Permits</em><i class="badge" id="badge-permits"></i></button>
+    <button class="rbtn small" id="btn-daily"><span>🎁</span><em>Gift</em><i class="badge dot" id="badge-daily"></i></button>
+    <button class="rbtn small" id="btn-settings"><span>⚙️</span><em>Settings</em><i class="cloud-dot" id="badge-cloud"></i></button>
   </div>
 
   <!-- Bottom right buttons -->
@@ -45,6 +45,9 @@
     <button class="rbtn" id="btn-orders"><span>📋</span><em>Orders</em><i class="badge" id="badge-orders"></i></button>
     <button class="rbtn big shop" id="btn-shop"><span>🛒</span><em>Shop</em></button>
   </div>
+
+  <!-- Town news ticker -->
+  <button id="ticker" class="ticker hidden" aria-label="Town news"></button>
 
   <!-- Mode bars -->
   <div id="modebar" class="hidden"></div>
@@ -105,11 +108,14 @@
 <script src="js/render.js"></script>
 <script src="js/world.js"></script>
 <script src="js/commute.js"></script>
+<script src="js/workers.js"></script>
+<script src="js/art3.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/ui2.js"></script>
 <script src="js/ui3.js"></script>
 <script src="js/ui4.js"></script>
+<script src="js/ui5.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

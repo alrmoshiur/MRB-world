@@ -112,6 +112,15 @@ const Cloud = {
   newTownId() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = 'town-'; for (let i = 0; i < 10; i++) s += a[Math.floor(Math.random() * a.length)]; return s; },
   normUrl(u) { u = (u || '').trim().replace(/\/+$/, ''); if (u && !/^https?:\/\//.test(u)) u = 'https://' + u; return u; },
   apiUrl(u) { u = this.normUrl(u); if (u && !/\.php$/.test(u)) u += '/api.php'; return u; },
+  host() { try { return new URL(this.cfg().server).host; } catch (e) { return 'the server'; } },
+  async test(server) {
+    const c = this.cfg();
+    const keep = c.server;
+    c.server = this.apiUrl(server);
+    try { const j = await this.sreq('ping', { id: '' }); return { ok: true, msg: `Connected to ${this.host()} — database OK (schema v${j.schema}).` }; }
+    catch (e) { return { ok: false, msg: e.message }; }
+    finally { c.server = keep; }
+  },
   dashboardUrl() { const c = this.cfg(); return c.server && c.townId ? c.server.replace(/api\.php$/, '') + '?town=' + encodeURIComponent(c.townId) : ''; },
 
   /* ---------- shared record format ---------- */
@@ -184,15 +193,23 @@ const Cloud = {
   async sreq(action, params = {}, body = null, auth = false) {
     const c = this.cfg();
     const qs = new URLSearchParams(Object.assign({ action }, c.townId ? { id: c.townId } : {}, params));
-    const headers = {};
-    if (body) headers['Content-Type'] = 'application/json';
-    if (auth) headers['X-Town-Token'] = c.token || '';
+    // "simple" requests (text/plain, no custom headers) never trigger a CORS preflight,
+    // which some hosting firewalls block
+    if (auth && !body) qs.set('key', c.token || '');
+    if (auth && body) body = Object.assign({ _key: c.token || '' }, body);
     let res;
-    try { res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined }); }
-    catch (e) { throw new Error('Cannot reach the server. Check the URL and internet connection.'); }
-    let j = null;
-    try { j = await res.json(); } catch (e) { /* not JSON */ }
-    if (!res.ok || !j || !j.ok) throw new Error((j && j.error) || `Server error ${res.status}`);
+    try {
+      res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'text/plain;charset=UTF-8' } : {}, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    } catch (e) {
+      throw new Error(`Cannot reach ${this.host()}. Check that the address is exactly the one you open in your browser (for example https://yourdomain.com/mrbworld) and that the phone has internet.`);
+    }
+    let j = null, txt = '';
+    try { txt = await res.text(); j = JSON.parse(txt); } catch (e) { /* not JSON */ }
+    if (!j) {
+      if (res.status === 404) throw new Error(`api.php was not found at ${c.server}. Check the folder name (mrbworld) and that the files were extracted into it.`);
+      throw new Error(`The server answered with HTTP ${res.status} but not with MRB World data. Is the address right? (${c.server})`);
+    }
+    if (!res.ok || !j.ok) throw new Error(j.error || `Server error ${res.status}`);
     return j;
   },
   async syncServer(force) {
@@ -278,6 +295,8 @@ const Cloud = {
     if (withState) {
       upd[`${root}/state`] = this.coreState();
       upd[`${root}/properties`] = Object.fromEntries(this.properties().map(x => [x.id, x]));
+      upd[`${root}/enterprises`] = Object.fromEntries(this.enterprisesList().map(x => [x.id, x]));
+      upd[`${root}/permits`] = Object.fromEntries(this.permitsList().map(x => [x.id, x]));
     }
     const keys = Object.keys(upd);
     for (let i = 0; i < keys.length; i += 400) {
