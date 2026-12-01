@@ -2,7 +2,20 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v8.3.0.apk`](dist/MRB-World-v8.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.0.0.apk`](dist/MRB-World-v9.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.0: a bigger country with water, and credit at 10%
+
+- **A much bigger country:** the map is now 80×80 tiles (10×10 land blocks) instead of 48×48, so there is far more forest around the town. New towns start in the middle. Saved towns are moved to the middle automatically, with every building, plot of land, zone, permit and plan intact.
+- **Water:** a river winding from north to south, a smaller river in the east, a lake with an island in the middle, and ponds in the forest. Nothing can be built on water, and water cannot be bought or sold. The state can build roads across rivers (bridges, with wooden rails).
+- **Clear unwanted rocks and trees:** tap an old tree, stump, bush or boulder and choose 🪓 **Remove**; the treasury pays for clearing it. A forest bought by the state still has old trees and rocks to clear.
+- **Turn buildings around:** every square building (homes, shops, factories, farms, public buildings, decorations) has a 🔄 **Turn around** button that shows it facing the other way.
+- **Credit at 10% a year:**
+  - **Citizens borrow from the state bank** to start a business, and now also to grow one. When a business is full and profitable, the owner borrows to expand it, up to size 3. Each size adds 60% more jobs and 10% more output per worker.
+  - **State enterprises can be expanded** too, from their panel.
+  - **The government can borrow from its citizens** (government bonds) at 10% a year. Citizens with savings lend up to 30% of their cash, the state pays them interest every month, and repays them after 5 years.
+  - **Repaying and automatic borrowing:** you can repay all bonds early, and turn on automatic borrowing for months when the treasury cannot pay salaries.
+  - **What citizens see:** bonds count in their net worth and pass to their heirs. Every borrowing, interest payment and repayment appears in the budget statement.
 
 ## What's new in 8.3: more buildings, and state buildings open by themselves
 

@@ -3,7 +3,7 @@
 
 const TW = 64;           // iso tile width (world px)
 const TH = 32;           // iso tile height
-const MAP = 48;          // map size in tiles
+const MAP = 80;          // map size in tiles (older 48×48 towns are moved to the middle)
 const CHUNK = 8;         // expansion chunk size in tiles
 const CHUNKS = MAP / CHUNK;
 
