@@ -2,7 +2,34 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v7.0.0.apk`](dist/MRB-World-v7.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v8.0.0.apk`](dist/MRB-World-v8.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 8.0: a real economic cycle
+
+- **Goods and supply chains:** 26 goods move through a chain.
+  - **Farming:** grain, vegetables, fruit, sugarcane and cotton.
+  - **Livestock:** a feed mill turns grain into feed; chicken, cow, sheep and pig farms give eggs, milk, meat and wool.
+  - **Processing:** bakeries, dairies, sweet shops and juice bars.
+  - **Textiles:** textile mills turn cotton or wool into cloth; boutiques and home tailors make clothes.
+  - **Other goods:** grocery (oil, salt and spices), soap works, toy makers, and a mine for bricks.
+  - **Services:** restaurants and cafés (which buy bread, meat and vegetables), clinics, private schools, cinemas and hotels, and street trade (tea, rickshaws).
+- **Households buy what they need, food first:** every family buys food staples first, then milk, eggs and meat, then clothes, soap, doctor visits and transport, and comforts only if their savings allow. Parents buy for their children.
+  - Hungry families are unhappy, have fewer children and live shorter lives.
+  - Profiles show a monthly budget: income, spending by need, savings, food status and any bank loan.
+- **Supply, demand and prices:**
+  - The town's own production is sold first. What is missing is imported at a higher price plus import duty; surplus is exported. Prices rise with shortages and fall with gluts.
+  - Producers buy their raw materials on the same market, and never import raw materials just to export.
+  - Money goes round: wages → shopping → sales → profits and wages → taxes → state salaries. Construction money pays for bricks (mine) and for construction workers.
+- **The market decides what people build:**
+  - Citizens compare the expected profit of every kind of business, including shortages further down the chain.
+  - Workplaces hire only as many people as they have customers for, and lay off staff when demand falls.
+  - Workers prefer jobs that make what the town needs (food first), and quit state jobs that are not paid.
+  - Bankrupt businesses close.
+- **The self-employed earn from their own sales.** Family farmers sell their crops, tailors sell clothes, and vendors, tea stalls and rickshaws sell street services. Building workers are paid from construction spending. Landless families may farm unused state land (khas land) and give 15% of the harvest to the state.
+- **State bank:** entrepreneurs can borrow to buy land and start a business. Loans are repaid monthly with interest, and unpaid loans are written off after a year. You can stop lending in Government › Welfare.
+- **Import duty:** a new tax you can set in Government › Taxes. It protects local producers but raises prices.
+- **Registry › Market:** food needs met, food grown locally, imports and exports, what the town lacks and who could make it, the whole supply chain, prices with their change, and a food-security chart.
+- **Online database:** each citizen's food %, monthly spending and loan; the town's food security, imports, exports, prices and shortages.
 
 ## What's new in 7.0: you are the government
 

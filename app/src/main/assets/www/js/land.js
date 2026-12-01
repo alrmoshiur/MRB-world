@@ -359,7 +359,7 @@ Object.assign(Life, {
   },
 
   /* ================= businesses: buy land first, then ask the government ================= */
-  bizCost(type) { return BUILDINGS[type].cost * 6; },
+  bizCost(type) { return Math.round(BUILDINGS[type].cost * 2.5 + 300); },   // building + equipment + first stock
   investment(type) { return this.bizCost(type) + this.landPrice() * BUILDINGS[type].w * BUILDINGS[type].h; },
   applications() {
     const L = this.L;
@@ -385,6 +385,9 @@ Object.assign(Life, {
     const types = ENT_TYPES.filter(t => BUILDINGS[t] && BUILDINGS[t].level <= Game.s.level);
     const counts = {};
     for (const b of Game.s.buildings) counts[b.type] = (counts[b.type] || 0) + 1;
+    const opp = {};
+    for (const t of types) opp[t] = window.Market ? Market.opportunity(t) : 0;
+    const bestOpp = Math.max(0, ...Object.values(opp));
     for (const p of this.living) {
       const a = this.ageM(p);
       if (a < 22 * 12 || a > 60 * 12) continue;
@@ -392,16 +395,18 @@ Object.assign(Life, {
       if (p.tr[0] < 45 || p.tr[4] < 30 || p.plan) continue;
       if (this.businessesOf(p).length >= 2 || L.permits.some(x => x.by === p.id && x.st === 'pending')) continue;
       if (p.rej && m - p.rej < 36) continue;
-      if (R.rnd() > (0.01 + (p.tr[0] - 45) / 3000) * (1 + jobless * 4)) continue;
-      const funds = p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5;
+      // the market decides: shortages and good margins make people want to start something
+      if (R.rnd() > (0.01 + (p.tr[0] - 45) / 3000) * (1 + jobless * 4) * (1 + Math.max(0, bestOpp) * 2)) continue;
+      const funds = p.bal + (this.get(p.spouse) || { bal: 0 }).bal * 0.5 + (this.loanRoom ? this.loanRoom(p) : 0);
       const ownLand = Land.holding(p).vacant;
       const civic = ['school', 'hospital', 'library', 'cinema', 'mine'];
       const options = types.filter(t => this.bizCost(t) + (ownLand >= BUILDINGS[t].w * BUILDINGS[t].h ? 0 : this.landPrice() * BUILDINGS[t].w * BUILDINGS[t].h * 1.3) <= funds
         && (!civic.includes(t) || (counts[t] || 0) < 1 + Math.floor(this.livingCount / 150))
-        && !L.permits.some(x => x.st === 'pending' && x.type === t));
+        && !L.permits.some(x => x.st === 'pending' && x.type === t) && opp[t] > -0.1);
       if (!options.length) continue;
       const own = this.jobType(p);
-      const type = options.includes(own) && R.rnd() < 0.6 ? own : options.sort((x, y) => (counts[x] || 0) - (counts[y] || 0) || R.rnd() - 0.5)[0];
+      // what pays best and what the town lacks most; people prefer their own trade if it pays
+      const type = options.includes(own) && opp[own] > 0.1 && R.rnd() < 0.5 ? own : options.map(t => [t, opp[t] + R.rnd() * 0.3]).sort((x, y) => y[1] - x[1])[0][0];
       const d = BUILDINGS[type];
       const name = `${p.ln} ${PRIVATE_NAMES[type] || d.name}`;
       // land first: their own (or parents') land, otherwise buy a plot now
@@ -411,6 +416,7 @@ Object.assign(Life, {
         spot = Land.findPlot(p, type, {});
         if (!spot) { L.noLand = m; continue; }
         if (spot.cost * (1 + Gov.rate('stamp')) + this.bizCost(type) > funds) continue;
+        if (this.borrow) this.borrow(p, spot.cost * (1 + Gov.rate('stamp')) * 1.05 - p.bal, `land for ${name}`);
         landPaid = Land.buy(p, spot.gx, spot.gy, d.w, d.h, `Land for ${name}`);
         this.addNews('land', `${this.name(p)} bought land for ${tk(landPaid)} to open ${name}. 🗺️`, [p.id]);
       }
@@ -442,6 +448,7 @@ Object.assign(Life, {
     }
     const sp = this.get(p.spouse);
     const fee = this.permitFee(app.type);
+    if (this.borrow && p.bal + (this.alive(sp) ? sp.bal * 0.5 : 0) < app.inv + fee) this.borrow(p, app.inv + fee - p.bal - (this.alive(sp) ? sp.bal * 0.5 : 0), app.name);
     const funds = p.bal + (this.alive(sp) ? sp.bal * 0.5 : 0);
     if (funds < app.inv + fee) { app.st = 'expired'; return `${p.fn} no longer has enough money (${tk(funds)} of ${tk(app.inv + fee)}).`; }
     let need = app.inv + fee;

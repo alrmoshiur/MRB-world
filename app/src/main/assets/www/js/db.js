@@ -155,6 +155,7 @@ const Cloud = {
       cashTaka: T(p.bal), netWorthTaka: T(Life.netWorth(p)), monthlyPayTaka: p.dead == null && p.job ? T(Life.wageFor(p) / 12) : 0,
       employer: p.dead == null ? Life.employerName(p) || null : null, landTiles: h.tiles, landUnbuilt: h.vacant, landForSale: h.sale,
       landValueTaka: T(h.vacant * Life.landPrice()), wealthRank: this._rank.get(p.id) || null, benefitsTaka: T(p.ben || 0),
+      foodPercent: p.dead == null ? Math.round((p.fed ?? 1) * 100) : null, spendingTaka: p.spentM ? T(p.spentM.reduce((a, b) => a + b, 0)) : 0, loanTaka: T(p.loan || 0),
     };
   },
   coreState() {
@@ -175,6 +176,8 @@ const Cloud = {
       ...(window.Gov ? { treasuryTaka: Math.round(Game.s.coins * TK_SCALE), taxRates: Gov.g.r, landPriceTaka: Math.round(Life.landPrice() * TK_SCALE),
         budgetThisYear: { income: Math.round(Gov.sum(Gov.g.y.in) * TK_SCALE), spending: Math.round(Gov.sum(Gov.g.y.out) * TK_SCALE) },
         selfEmployed: Life.living.filter(p => p.job === 'self').length, privateLandTiles: [...Land.counts().values()].reduce((a, e) => a + e.tiles, 0) } : {}),
+      ...(window.Market && Game.s.market ? { market: { foodNeedsMet: Math.round((Game.s.market.fed ?? 1) * 100), foodGrownHere: Math.round((Game.s.market.foodSelf ?? 0) * 100), importsTaka: Math.round(((Game.s.market.trade || {}).imp || 0) * TK_SCALE), exportsTaka: Math.round(((Game.s.market.trade || {}).exp || 0) * TK_SCALE),
+        pricesTaka: Object.fromEntries(Object.keys(GOODS).map(g => [g, Math.round(Game.s.market.p[g] * TK_SCALE)])), shortages: Market.shortages(6).map(([g]) => GOODS[g].n) } } : {}),
     };
   },
   enterprisesList() {

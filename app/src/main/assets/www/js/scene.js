@@ -291,7 +291,7 @@ const Scene = {
 
   /* ---------- privately owned land: tint, fences, crops, signs ---------- */
   plots() {
-    const sig = `${Land.ver}|${Game.s.buildings.length}|${Game.s.obstacles.length}|${Life.month()}`;
+    const sig = `${Land.ver}|${Game.s.buildings.length}|${Game.s.obstacles.length}|${Life.month()}|${Object.keys(Game.s.lease || {}).length}`;
     if (this.plotCache && this.plotSig === sig) return this.plotCache;
     Game.rebuildGrid();
     const a = Land.arr(), sale = Land.sale();
@@ -308,6 +308,9 @@ const Scene = {
       const s = signs.get(o);
       if (!s || x + y < s.x + s.y) signs.set(o, t);
     }
+    // unused state land farmed by landless families (khas land)
+    const lease = Game.s.lease || {};
+    for (const k in lease) { const i = +k; if (Game.grid[i]) continue; farm.push({ x: i % MAP, y: Math.floor(i / MAP), o: lease[k], lease: true }); }
     this.plotCache = { vac, farm, signs: [...signs.values()] };
     this.plotSig = sig;
     return this.plotCache;

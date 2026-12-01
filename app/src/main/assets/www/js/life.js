@@ -329,7 +329,7 @@ const Life = {
   jobs() {
     const seekers = this.living.filter(p => !p.job && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
     if (!seekers.length) return;
-    const slots = this.jobSlots().map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length, wage: JOBS[s.type][2], edu: JOBS[s.type][3] })).filter(s => s.free > 0);
+    const slots = this.jobSlots().map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length, wage: s.prio != null ? s.prio : JOBS[s.type][2], edu: JOBS[s.type][3] })).filter(s => s.free > 0);
     if (!slots.length) return;
     seekers.sort((a, b) => b.edu - a.edu);
     for (const p of seekers) {

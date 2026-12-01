@@ -884,7 +884,7 @@ const UI = {
       <div class="setting"><span>🏷️ Town name</span><button class="btn btn-sm" data-act="rename">Rename</button></div>
       <div class="setting"><span>❓ How to play</span><button class="btn btn-sm btn-green" data-act="help">Open</button></div>
       <div class="setting"><span>🗑️ Start a new town</span><button class="btn btn-sm btn-red" data-act="reset">Reset</button></div>
-      <p class="muted" style="text-align:center;margin-top:14px">MRB World v7.0 · Your town saves automatically.</p>`);
+      <p class="muted" style="text-align:center;margin-top:14px">MRB World v8.0 · Your town saves automatically.</p>`);
   },
 
   openBank() {
@@ -965,6 +965,7 @@ const UI = {
       🗺️ <b>Land first:</b> to build anything, a citizen must own the land (or their parents must). They buy plots from the state or from other citizens, then build.<br>
       🏗️ <b>Citizens build the country</b> with their own money: homes, rental homes, farms, shops, factories, schools, clinics, new streets and new land.<br>
       📝 <b>Permits:</b> businesses and public buildings need your permission. Approve or reject; after 30 minutes a permit is approved automatically.<br>
+      🔄 <b>Economy:</b> farms → feed, milk, eggs & meat → bakeries, dairies, textile mills → shops. Families buy food first. Prices follow supply and demand; shortages are imported and tell citizens what to produce next (Registry › Market).<br>
       💼 <b>Work:</b> people work for the state, for private owners or for themselves (vendors, rickshaws, tea stalls, tailors, family farms, building sites). Salaries are paid every month.<br>
       🏛️ <b>Government:</b> the treasury (৳) collects income tax, business tax, VAT, property & land tax and stamp duty. You set the rates, pay state salaries, and can support the poor, the elderly and children.<br>
       📋 <b>Registry:</b> every citizen, rich & poor ranking, land owners, businesses, census and news.<br>

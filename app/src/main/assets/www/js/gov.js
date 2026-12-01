@@ -31,17 +31,18 @@ function tkS(n) { return tkFmt((n || 0) * TK_SCALE, true); }
 function tkM(yearly) { return tk(yearly / 12) + '/month'; }
 
 const GOV_DEFAULT = {
-  income: 10, business: 15, vat: 5, property: 1.2, land: 0.5, stamp: 5,   // percent
+  income: 10, business: 15, vat: 5, property: 1.2, land: 0.5, stamp: 5, duty: 10,   // percent
   poor: 0, pension: 0, child: 0,                                         // monthly benefit (game units)
   propose: 1,                                                            // citizens may propose public works
+  bank: 1,                                                               // the state bank lends to entrepreneurs
 };
 const GOV_LABEL = {
   income: 'Income tax', business: 'Business tax', vat: 'VAT', property: 'Property tax', land: 'Land tax', stamp: 'Stamp duty (land & house sales)',
-  permit: 'Permit fees', estate: 'Estates without heirs', landSale: 'State land sold', rent: 'Rent from state housing', enterprise: 'State enterprises',
-  salaries: 'Salaries of state employees', poor: 'Poverty allowance', pension: 'Old-age pension', child: 'Child benefit', aid: 'Emergency aid',
+  duty: 'Import duty', inputs: 'Raw materials for state enterprises', permit: 'Permit fees', estate: 'Estates without heirs', landSale: 'State land sold', rent: 'Rent from state housing', enterprise: 'State enterprises',
+  salaries: 'Salaries of state employees', loanInt: 'Interest on state bank loans', loans: 'New state bank loans', repaid: 'Loan repayments', poor: 'Poverty allowance', pension: 'Old-age pension', child: 'Child benefit', aid: 'Emergency aid',
   construction: 'Public construction', upkeep: 'Upkeep of public buildings',
 };
-const TAX_KINDS = ['income', 'business', 'vat', 'property', 'land', 'stamp', 'permit', 'estate'];
+const TAX_KINDS = ['income', 'business', 'vat', 'property', 'land', 'stamp', 'duty', 'permit', 'estate'];
 const PUBLIC_WORKS = ['school', 'hospital', 'police', 'firehouse', 'library', 'university', 'playground', 'fountain', 'museum', 'stadium'];
 
 const Gov = {
@@ -218,7 +219,7 @@ const Gov = {
     if (lv > Game.s.level) {
       Game.s.level = lv;
       Game.s.xp = 0;
-      if (!Life.quiet) Events.emit('toast', { text: `${Game.s.town || 'The town'} grew to level ${lv}: citizens can build new kinds of buildings`, icon: '⭐' });
+      if (!Life.quiet && Date.now() - (this._lvT || 0) > 8000) { this._lvT = Date.now(); Events.emit('toast', { text: `${Game.s.town || 'The town'} grew to level ${lv}: citizens can build new kinds of buildings`, icon: '⭐' }); }
       Events.emit('hud');
     }
   },
@@ -263,18 +264,23 @@ Object.assign(Life, {
   economy() {
     const L = this.L, m = this.month();
     const r = Gov.g.r;
-    const incomeRate = Gov.rate('income'), vat = Gov.rate('vat');
+    const incomeRate = Gov.rate('income');
     let incomeM = 0;
     for (const p of this.living) {
       const a = this.ageM(p);
       // payday: everyone with a job is paid on the 1st of the month
-      if (p.job) {
+      if (p.job && p.job !== 'self') {         // the self-employed earn from their sales (see Market)
         const gross = this.wageFor(p) / 12;
         if (gross > 0) {
           const b = p.job === 'farm' || p.job === 'self' ? null : this.bmap.get(p.job);
           const priv = !!(b && b.priv) || p.job === 'self';
           const paid = priv ? gross : Gov.spend('salaries', gross);
-          if (!priv && paid < gross * 0.98) Gov.g.unpaidNow = (Gov.g.unpaidNow || 0) + 1;
+          if (!priv && paid < gross * 0.98) {
+            Gov.g.unpaidNow = (Gov.g.unpaidNow || 0) + 1;
+            // people do not keep working for nothing: after two unpaid months they quit
+            p.unpaid = (p.unpaid || 0) + 1;
+            if (p.unpaid >= 2) { this.addEv(p, `Quit the state job: salary not paid for ${p.unpaid} months`); p.job = null; p.unpaid = 0; }
+          } else p.unpaid = 0;
           const tax = p.job === 'self' ? 0 : paid * incomeRate;
           Gov.collect('income', tax);
           p.bal += paid - tax; p.earned += paid; p.tax += tax; p.incY += paid; incomeM += paid;
@@ -282,13 +288,8 @@ Object.assign(Life, {
           if (b) b.wy = (b.wy || 0) + paid;
         }
       }
-      // living costs (food, clothes, bills); prices include VAT. Children are paid for by a parent.
-      const cost = a < 216 ? 7 : a >= LIFE.RETIRE * 12 ? 12 : 16;
-      let payer = p;
-      if (a < 216) payer = [this.get(p.father), this.get(p.mother)].filter(x => this.alive(x)).sort((x, y) => y.bal - x.bal)[0] || p;
-      const paidC = Math.min(Math.max(0, payer.bal), cost);
-      payer.bal -= paidC;
-      Gov.collect('vat', paidC * vat / (1 + vat));
+      // food, clothes and everything else are bought on the market (see Market.consume)
+      const payer = a < 216 ? ([this.get(p.father), this.get(p.mother)].filter(x => this.alive(x)).sort((x, y) => y.bal - x.bal)[0] || p) : p;
       // state benefits
       if (a < 216 && r.child) payer.bal += Gov.spend('child', r.child);
       if (a >= LIFE.RETIRE * 12 && r.pension) { const x = Gov.spend('pension', r.pension); p.bal += x; p.ben = (p.ben || 0) + x; }
@@ -435,7 +436,9 @@ Object.assign(Life, {
         const b = this.bmap.get(p.job);
         if (b && b.priv && b.owner === p.id) continue;
         const cur = this.wageFor(p);
-        const better = slots.filter(s => s.free > 0 && JOBS[s.type][3] <= p.edu && this.wageOf(s.type, p.edu) > cur * 1.2).sort((a, c) => JOBS[c.type][2] - JOBS[a.type][2])[0];
+        const curSlot = this.jobSlots().find(s => s.key === p.job);
+        const curPrio = curSlot && curSlot.prio != null ? curSlot.prio : cur;
+        const better = slots.filter(s => s.free > 0 && JOBS[s.type][3] <= p.edu && this.wageOf(s.type, p.edu) > cur * 1.2 && (s.prio == null || s.prio > curPrio * 1.1)).sort((a, c) => (c.prio || JOBS[c.type][2]) - (a.prio || JOBS[a.type][2]))[0];
         if (!better) continue;
         better.free--;
         p.job = better.key;

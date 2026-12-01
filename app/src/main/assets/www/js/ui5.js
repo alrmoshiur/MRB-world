@@ -40,11 +40,11 @@ Object.assign(UI, {
   showWhatsNew() {
     this.showModal(`<div class="ribbon">What's new</div>
       <div style="text-align:left;font-size:14px;line-height:1.6;color:var(--ink-soft);font-weight:500">
-      🏛️ <b>You are the government</b> — no more quests, gifts or orders. Citizens do everything; you approve or reject, set taxes and help the poor.<br>
-      🗺️ <b>Land first</b> — nobody builds without owning the land (or their parents'). People buy plots from the state or from each other, then build.<br>
-      👷 <b>Everyone at work</b> — farmers, builders, vendors with carts, tea stalls, rickshaws, tailors, house work, children playing. Fewer people just walking.<br>
-      ৳ <b>Taka</b> — all money is in taka; salaries are paid every month.<br>
-      📋 <b>Registry</b> — citizens, wealth ranking (rich & poor), land owners, businesses and news.</div>
+      🔄 <b>A real economic cycle</b> — farms grow grain, vegetables, fruit, sugarcane and cotton; feed mills, chicken, cow and sheep farms give milk, eggs, meat and wool; bakeries, dairies, sweet shops, textile mills and tailors process them; shops and restaurants sell.<br>
+      🍚 <b>Food first</b> — every family buys food first, then clothes, soap, doctor visits and transport, then comforts. Hungry families are unhappy, have fewer children and live shorter lives.<br>
+      📈 <b>Prices follow supply & demand</b> — what is short gets expensive and is imported; surplus is exported. Citizens see the shortages and start the farms and businesses the town lacks.<br>
+      🏦 <b>State bank & state land</b> — entrepreneurs can borrow; landless families can farm unused state land.<br>
+      🛒 <b>Registry › Market</b> shows the whole supply chain, prices and what the town lacks.</div>
       <div class="actions"><button class="btn btn-green btn-xl" data-act="closeModal">Great!</button></div>`);
   },
 });

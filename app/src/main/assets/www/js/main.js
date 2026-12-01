@@ -88,7 +88,7 @@ const MRB = {
       UI.askTownName(true);
     } else {
       if (this.founded) this.showFounders();
-      else if (!Game.s.seen7) { Game.s.seen5 = Game.s.seen6 = Game.s.seen7 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
+      else if (!Game.s.seen8) { Game.s.seen5 = Game.s.seen6 = Game.s.seen7 = Game.s.seen8 = true; setTimeout(() => UI.showWhatsNew(), 1200); }
     }
   },
 

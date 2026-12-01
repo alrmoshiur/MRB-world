@@ -37,7 +37,7 @@ const Game = {
       daily: { last: '', streak: -1 },
       stats: { harvested: 0, produced: 0, orders: 0, cleared: 0 },
       settings: { sound: true, music: true },
-      boughtCount: {}, seen5: true, seen6: true, seen7: true,
+      boughtCount: {}, seen5: true, seen6: true, seen7: true, seen8: true,
     };
     // starting land: central 2x2 chunks
     for (const [cx, cy] of [[2, 2], [3, 2], [2, 3], [3, 3]]) s.chunks[cy * CHUNKS + cx] = true;
