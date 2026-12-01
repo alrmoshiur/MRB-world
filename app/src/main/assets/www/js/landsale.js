@@ -143,7 +143,7 @@ Object.assign(Life, {
     this.addEv(p, `Bought a government plot of ${tiles.length} tiles for ${tk(price)} (+ ${tk(stamp)} stamp duty)`);
     this.addNews('landsale', `The government sold a plot to ${this.name(p)} for ${tk(price)}${price > app.offer ? `, ${tk(price - app.offer)} above the market price` : ''}. 🏷️`, [p.id]);
     const ev = Land.events();
-    ev.unshift({ x: app.gx, y: app.gy, w: 2, h: 2, m, by: p.id });
+    ev.unshift({ x: app.gx, y: app.gy, w: app.w || 2, h: app.h || 2, m, by: p.id });
     if (ev.length > 24) ev.length = 24;
     app.st = 'sold'; app.price = price; app.decided = m;
     return null;

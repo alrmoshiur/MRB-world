@@ -1,6 +1,6 @@
 /* MRB World — citizens develop the town themselves: developers pay from their own
    bank balance to expand the island and lay new streets, then sell the plots to
-   families. Everything needs the Mayor's permit (auto-approved after 30 minutes). */
+   families. Everything needs the Mayor's permit (auto-approved after 10 minutes). */
 'use strict';
 
 const ROAD_TILE_COST = 45;

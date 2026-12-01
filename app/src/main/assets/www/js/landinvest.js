@@ -23,42 +23,30 @@ Object.assign(Life, {
     const mood = R.clamp(1 + (trend - 1) * 4, 0.6, 2.5) * Math.max(0.25, 1 - tax * 6);
     let bought = 0;
     const max = 1 + Math.floor(this.livingCount / 150);
-    const rich = this.living.filter(p => (p.cls ?? 1) >= 3 && this.ageM(p) >= 28 * 12 && this.ageM(p) < 72 * 12 && !p.plan && p.bal > price * 4 * 2.5 + 400);
+    const rich = this.living.filter(p => (p.cls ?? 1) >= 3 && this.ageM(p) >= 28 * 12 && this.ageM(p) < 72 * 12 && !p.plan && p.bal > price * 9 * 1.6 + 400);
     for (const p of rich.sort(() => R.rnd() - 0.5)) {
       if (bought >= max) break;
-      const held = Land.holding(p).vacant;
-      if (held >= 4 + ((p.cls ?? 1) - 2) * 8) continue;
+      const cls = p.cls ?? 1, held = Land.holding(p).vacant;
+      if (held >= (cls >= 4 ? 160 : 60)) continue;
       if (m - (p.invM ?? -99) < 12) continue;
-      if (R.rnd() > 0.035 * ((p.cls ?? 1) - 1.5) * mood) continue;
-      // the very rich also buy big plots, good for a factory or a block of flats
-      const big = (p.cls ?? 1) >= 4 && R.rnd() < 0.4;
-      const fType = big ? 'bazaar' : 'cottage', d = BUILDINGS[fType];
-      const spot = Land.findPlot(p, fType, {});
-      if (!spot) {
-        // nothing on the market: make an owner an offer they can't refuse, or ask the government for one of its plots
-        L.noLand = m;
-        // speculation: cheap public land with no road yet; it gains value when the streets arrive
-        const far = this.rawPlot(p, d.w, d.h);
-        if (far && far.cost * (1 + stamp) <= p.bal * 0.5) {
-          const paid = Land.buy(p, far.gx, far.gy, d.w, d.h, 'Land bought as an investment (no road yet)');
-          p.invM = m; p.invPaid = (p.invPaid || 0) + paid; p.invTiles = (p.invTiles || 0) + d.w * d.h;
-          L.stats.landInvest = (L.stats.landInvest || 0) + paid;
-          this.addEv(p, `Bought ${d.w * d.h} tiles of land with no road yet for ${tk(paid)}, betting the town will grow there`);
-          this.addNews('land', `${this.name(p)} bought ${d.w * d.h} tiles of land with no road yet for ${tk(paid)}, betting the town will grow there. 📈`, [p.id]);
-          bought++; continue;
-        }
-        if (this.offerForLand(p)) { p.invM = m; bought++; continue; }
-        if (this.developEstate(p)) { p.invM = m; bought++; continue; }
-        if (this.askGovPlotFor && this.askGovPlotFor(p)) { p.invM = m; bought++; }
-        continue;
+      if (R.rnd() > 0.035 * (cls - 1.5) * mood) continue;
+      // the rich want big land, not a house plot: the very rich buy a whole forest,
+      // the others the largest block of land they can afford (6×6 down to 3×3)
+      if (cls >= 4 && R.rnd() < 0.5 && this.developEstate(p)) { p.invM = m; bought++; continue; }
+      let done = false;
+      for (const sz of [6, 5, 4, 3]) {
+        const spot = this.rawPlot(p, sz, sz);
+        if (!spot || spot.cost * (1 + stamp) > p.bal * 0.6) continue;
+        const paid = Land.buy(p, spot.gx, spot.gy, sz, sz, `Land bought as an investment (${sz}×${sz})`);
+        p.invM = m; p.invPaid = (p.invPaid || 0) + paid; p.invTiles = (p.invTiles || 0) + sz * sz;
+        L.stats.landInvest = (L.stats.landInvest || 0) + paid;
+        const why = spot.road ? (trend > 1.05 ? ': land prices are rising' : '') : ', where there is no road yet: they bet the town will grow there';
+        this.addEv(p, `Bought a ${sz}×${sz} block of land (${sz * sz} tiles) as an investment for ${tk(paid)}${why}`);
+        this.addNews('land', `${this.name(p)} bought a big block of land, ${sz}×${sz} (${sz * sz} tiles), for ${tk(paid)}${why}. 📈`, [p.id]);
+        done = true; bought++; break;
       }
-      if (spot.cost * (1 + stamp) > p.bal * 0.5) continue;
-      const paid = Land.buy(p, spot.gx, spot.gy, d.w, d.h, 'Land bought as an investment');
-      p.invM = m; p.invPaid = (p.invPaid || 0) + paid; p.invTiles = (p.invTiles || 0) + d.w * d.h;
-      L.stats.landInvest = (L.stats.landInvest || 0) + paid;
-      this.addEv(p, `Bought ${d.w * d.h} tiles of land as an investment for ${tk(paid)}${trend > 1.05 ? ' (land prices are rising)' : ''}`);
-      this.addNews('land', `${this.name(p)} bought ${d.w * d.h} tiles of land as an investment for ${tk(paid)}${trend > 1.05 ? ': land prices are rising' : ''}. 📈`, [p.id]);
-      bought++;
+      if (done) continue;
+      if (this.developEstate(p) || this.askGovPlotFor(p) || this.offerForLand(p)) { p.invM = m; bought++; }
     }
     // investors take their profit when the price has gone up enough
     if (m % 3 === 0) {
@@ -68,7 +56,8 @@ Object.assign(Life, {
         const paidPerTile = (p.invPaid || 0) / p.invTiles / (1 + stamp);
         if (price < paidPerTile * 1.25 || R.rnd() > 0.3) continue;
         let n = 0;
-        for (let i = 0; i < a.length && n < 4; i++) {
+        const lot = Math.max(4, Math.round(p.invTiles / 6));
+        for (let i = 0; i < a.length && n < lot; i++) {
           if (a[i] !== p.id || sale[i] || (Game.grid && Game.grid[i])) continue;
           sale[i] = Math.round(Land.statePrice(i % MAP, Math.floor(i / MAP)) * (1.25 + R.rnd() * 0.25)); n++;
         }
@@ -85,7 +74,7 @@ Object.assign(Life, {
   /** no land left: a rich investor buys the forest next to town and develops an estate */
   developEstate(p) {
     const L = this.L;
-    if (L.permits.some(a => a.st === 'pending' && (a.kind === 'expand' || (a.kind === 'road' && !a.forPlot)))) return false;
+    if (L.permits.filter(a => a.st === 'pending' && a.kind === 'expand').length >= 2) return false;
     const chunks = this.buyableChunks ? this.buyableChunks() : [];
     if (!chunks.length) return false;
     const cost = Game.expandCost().coins + CHUNK * ROAD_TILE_COST;
@@ -113,8 +102,11 @@ Object.assign(Life, {
         cost += Land.statePrice(x, y) + (o ? OBSTACLES[o.type].cost * 0.5 : 0);
       }
       if (!ok) continue;
-      const score = cost + Math.hypot(gx - cx, gy - cy) * 3;
-      if (!best || score < best.score) best = { gx, gy, cost, score };
+      const isR = (x, y) => { const o = Game.at(x, y); return !!o && (o.type === 'road' || o.type === 'path'); };
+      let road = false;
+      for (let k = 0; k < Math.max(w, h) && !road; k++) road = (k < w && (isR(gx + k, gy - 1) || isR(gx + k, gy + h))) || (k < h && (isR(gx - 1, gy + k) || isR(gx + w, gy + k)));
+      const score = cost * (road ? 0.85 : 1) + Math.hypot(gx - cx, gy - cy) * 3;
+      if (!best || score < best.score) best = { gx, gy, cost, score, road };
     }
     return best;
   },
@@ -164,17 +156,18 @@ Object.assign(Life, {
   askGovPlotFor(p) {
     const L = this.L;
     if (L.permits.filter(a => a.st === 'pending' && a.kind === 'landbuy').length >= 3 || L.permits.some(a => a.st === 'pending' && a.kind === 'landbuy' && a.by === p.id)) return false;
-    const plots = this.govPlots(2, 2);
+    let sz = 4, plots = this.govPlots(4, 4);
+    if (!plots.length) { sz = 2; plots = this.govPlots(2, 2); }
     if (!plots.length) return false;
     const plot = plots[Math.floor(R.rnd() * Math.min(5, plots.length))];
-    const offer = this.plotValue(plot.gx, plot.gy);
+    const offer = this.plotValue(plot.gx, plot.gy, sz, sz);
     if (p.bal < offer * 2) return false;
     const app = { id: (L.permitSeq = (L.permitSeq || 0) + 1), kind: 'landbuy', type: 'cottage', why: 'invest', will: +(1.4 + R.rnd() * 0.4).toFixed(2),
-      name: `Plot for ${this.name(p)}`, inv: offer, offer, jobs: 0, by: p.id, m: this.month(), st: 'pending', gx: plot.gx, gy: plot.gy, w: 2, h: 2 };
+      name: `${sz === 4 ? 'Land' : 'Plot'} for ${this.name(p)}`, inv: offer, offer, jobs: 0, by: p.id, m: this.month(), st: 'pending', gx: plot.gx, gy: plot.gy, w: sz, h: sz };
     L.permits.unshift(app);
     if (L.permits.length > 80) L.permits.length = 80;
     this.addEv(p, 'Asked the government to sell a plot of government land as an investment');
-    this.addNews('permit', `${this.name(p)} wants to buy a government plot as an investment. Market price ${tk(offer)}. 🏷️`, [p.id]);
+    this.addNews('permit', `${this.name(p)} wants to buy ${sz * sz} tiles of government land as an investment. Market price ${tk(offer)}. 🏷️`, [p.id]);
     Events.emit('permitNew', app);
     return true;
   },
@@ -187,12 +180,12 @@ Object.assign(Life, {
     if (err) return err;
     const p = this.get(app.by);
     if (!p || (p.cls ?? 1) < 3) return null;
-    // a rich developer keeps a third of the plots, waiting for prices to rise
+    // a rich developer keeps two thirds of the land, waiting for prices to rise
     const sale = Land.sale(), a = Land.arr();
     let kept = 0;
     for (let y = app.cy * CHUNK; y < app.cy * CHUNK + CHUNK; y++) for (let x = app.cx * CHUNK; x < app.cx * CHUNK + CHUNK; x++) {
       const i = y * MAP + x;
-      if (a[i] === p.id && sale[i] && (x + y * 3) % 3 === 0) { delete sale[i]; kept++; }
+      if (a[i] === p.id && sale[i] && (x + y * 3) % 3 !== 0) { delete sale[i]; kept++; }
     }
     if (kept) { p.invTiles = (p.invTiles || 0) + kept; p.invPaid = (p.invPaid || 0) + kept * Land.statePrice(app.cx * CHUNK, app.cy * CHUNK); p.invM = this.month(); this.addEv(p, `Kept ${kept} tiles of ${app.name} as an investment`); }
     return null;

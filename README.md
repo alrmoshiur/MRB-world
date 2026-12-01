@@ -2,7 +2,15 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.6.0.apk`](dist/MRB-World-v9.6.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.7.0.apk`](dist/MRB-World-v9.7.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.7: 10-minute permits, and the rich buy big land
+- **Permits are approved automatically after 10 minutes** (was 30), unless the treasury has to pay or a citizen wants government land; those still wait for your decision.
+- **The rich want big land, not house plots:**
+  - the very rich often buy a whole forest next to town and develop an estate, keeping two thirds of the land and selling the rest as plots;
+  - the others buy the largest block of public land they can afford, 6×6 (36 tiles) down to 3×3, with or without a road, betting the town will grow there;
+  - investors ask the government for a 4×4 block of government land if there is one;
+  - holdings can grow to 60 tiles (well-off) or 160 tiles (rich), and big holders sell land in bigger lots when prices have risen.
 
 ## What's new in 9.6: the rich invest in land, and more people start businesses
 - **Land as an investment:** land gets dearer as the town grows, and well-off citizens buy plots to hold. They buy more eagerly when prices have been rising and less when the land tax is high. The very rich also buy big 3×3 plots, good for a factory or a block of flats.

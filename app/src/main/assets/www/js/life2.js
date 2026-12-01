@@ -22,7 +22,7 @@ const WEALTH_CLASSES = [
 // private farm plot (only citizens build these)
 BUILDINGS.farmplot = { name: 'Private Farm', cat: 'farm', w: 2, h: 2, cost: 150, level: 1, xp: 0, privateOnly: true, desc: 'A family farm run by a citizen.' };
 JOBS.farmplot = [2, 'Farm Hand', 600, 0];
-const AUTO_APPROVE_MONTHS = 60;  // 30 real minutes
+const AUTO_APPROVE_MONTHS = 20;  // 10 real minutes (1 month = 30 s)
 const ENT_TYPES = ['farmplot', 'coop', 'cowshed', 'sheepfold', 'pigsty', 'apiary', 'bakery', 'feedmill', 'dairy', 'sweets', 'textile', 'juicebar',
   'fastfood', 'grill', 'soapworks', 'toyfactory', 'cafe', 'grocery', 'boutique', 'restaurant', 'spa', 'toystore', 'hotel',
   'mine', 'school', 'hospital', 'library', 'cinema'];
@@ -169,7 +169,7 @@ Object.assign(Life, {
     const L = this.L;
     L.permits = L.permits || [];
     const m = this.month();
-    // a permit the Mayor leaves pending for 30 minutes (60 game months) is approved automatically
+    // a permit the Mayor leaves pending for 10 minutes (20 game months) is approved automatically
     for (const a of L.permits) {
       if (a.st === 'pending' && m - a.m >= AUTO_APPROVE_MONTHS) {
         const err = this.approve(a);
@@ -180,7 +180,7 @@ Object.assign(Life, {
           continue;
         }
         if (err) { a.st = 'expired'; a.why = err; }
-        else this.addNews('approved', `${a.name} was approved automatically after 30 minutes. ✅`, [a.by]);
+        else this.addNews('approved', `${a.name} was approved automatically after 10 minutes. ✅`, [a.by]);
       }
     }
     if (this.devApplications) this.devApplications();

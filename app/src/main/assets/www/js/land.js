@@ -405,7 +405,7 @@ Object.assign(Life, {
           continue;
         }
         if (err) { a.st = 'expired'; a.why = err; a.decided = m; }
-        else this.addNews('approved', `${a.name} was approved automatically after 30 minutes. ✅`, [a.by]);
+        else this.addNews('approved', `${a.name} was approved automatically after 10 minutes. ✅`, [a.by]);
       }
     }
     if (this.devApplications) this.devApplications();
