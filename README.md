@@ -2,7 +2,18 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v8.1.0.apk`](dist/MRB-World-v8.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v8.2.0.apk`](dist/MRB-World-v8.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 8.2: inheritance and forests
+
+- **Estates are divided among the children:** when someone dies, the whole estate (money, land, houses, businesses and the car) is divided.
+  - **Debts:** state bank loans are repaid from the estate first.
+  - **With children:** a surviving spouse keeps the family home and 1/8 of the estate, and the children share the rest equally. A child who died earlier is represented by their own children.
+  - **Without children:** the spouse inherits everything; with no spouse, brothers and sisters do, then the parents. With nobody left, the estate goes to the state.
+  - **Indivisible property:** houses and businesses go to one heir, preferably a child who lives or works there. Land is split into blocks, and money evens out the shares.
+  - **Paying out the others:** a child who receives a house or business worth more than their share pays the other heirs from their own money.
+  - **Where it shows:** every heir's life story lists what they inherited, and a deceased citizen's profile shows the estate and who received what. Nothing is ever left owned by the dead.
+- **The government can buy any forest:** tap any forest on the map, even one that does not border the town yet, and buy it with treasury money. The 8×8 area becomes government land; you can release parts of it to the public later. Forest that does not border the town costs 25% more.
 
 ## What's new in 8.1: the government's books, land and enterprises
 
