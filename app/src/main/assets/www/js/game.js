@@ -164,6 +164,15 @@ const Game = {
     }
     return true;
   },
+  /** the tiles of all bought land (a box): searches for plots only look there */
+  landBox() {
+    let x0 = MAP, y0 = MAP, x1 = 0, y1 = 0;
+    const c = this.s.chunks || [];
+    for (let cy = 0; cy < CHUNKS; cy++) for (let cx = 0; cx < CHUNKS; cx++) if (c[cy * CHUNKS + cx]) {
+      x0 = Math.min(x0, cx * CHUNK); y0 = Math.min(y0, cy * CHUNK); x1 = Math.max(x1, (cx + 1) * CHUNK); y1 = Math.max(y1, (cy + 1) * CHUNK);
+    }
+    return x1 ? { x0, y0, x1, y1 } : { x0: 0, y0: 0, x1: MAP, y1: MAP };
+  },
   findSpot(type, cx, cy) {
     const d = BUILDINGS[type];
     for (let r = 0; r < MAP; r++) {

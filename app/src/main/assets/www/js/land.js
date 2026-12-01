@@ -75,9 +75,11 @@ const Land = {
       if (a.st !== 'pending' || a.gx == null || !BUILDINGS[a.type] || opts.forApp === a.id) continue;
       const ad = BUILDINGS[a.type];
       for (let y = a.gy; y < a.gy + ad.h; y++) for (let x = a.gx; x < a.gx + ad.w; x++) reserved.add(y * MAP + x);
+      if (a.tiles) for (const [x, y] of a.tiles) reserved.add(y * MAP + x);   // a planned road
     }
     let best = null;
-    for (let gy = 0; gy <= MAP - d.h; gy++) for (let gx = 0; gx <= MAP - d.w; gx++) {
+    const LB = Game.landBox();
+    for (let gy = LB.y0; gy <= LB.y1 - d.h; gy++) for (let gx = LB.x0; gx <= LB.x1 - d.w; gx++) {
       let cost = 0, own = 0, ok = true;
       for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
         if (!Game.isUnlocked(x, y) || reserved.has(y * MAP + x)) { ok = false; break; }

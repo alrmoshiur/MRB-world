@@ -519,7 +519,8 @@ const Lease = {
     const cx = home ? home.gx : 24, cy = home ? home.gy : 24;
     const l = this.map();
     const cands = [];
-    for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) {
+    const LB = Game.landBox();
+    for (let y = LB.y0; y < LB.y1; y++) for (let x = LB.x0; x < LB.x1; x++) {
       const i = y * MAP + x;
       if (l[i] || !Game.isUnlocked(x, y) || Game.at(x, y) || Land.owner(x, y)) continue;
       cands.push([i, Math.hypot(x - cx, y - cy)]);

@@ -495,7 +495,8 @@ const Life = {
     const th = Game.townHall();
     const cx = th ? th.gx + 1 : 24, cy = th ? th.gy + 1 : 24;
     const cands = [];
-    for (let gy = 0; gy <= MAP - d.h; gy++) for (let gx = 0; gx <= MAP - d.w; gx++) {
+    const LB = Game.landBox();
+    for (let gy = LB.y0; gy <= LB.y1 - d.h; gy++) for (let gx = LB.x0; gx <= LB.x1 - d.w; gx++) {
       if (useZones) {
         let ok = true;
         for (let y = 0; y < d.h && ok; y++) for (let x = 0; x < d.w && ok; x++) if (!zones[(gy + y) * MAP + gx + x]) ok = false;

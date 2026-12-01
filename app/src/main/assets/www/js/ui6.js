@@ -291,7 +291,7 @@ Object.assign(UI, {
       Audio2.play('click'); this.landPopover(gx, gy, sx, sy); return;
     }
     const d = BUILDINGS[o.type];
-    if (o.type === 'road' || o.type === 'path') { const by = Life.get(o.builtBy); this.toast(by ? `Public road — paid for by ${Life.name(by)}` : 'Public road', '🛣️'); return; }
+    if (o.type === 'road' || o.type === 'path') { Audio2.play('click'); this.roadPopover(o); return; }
     if (o.cons !== undefined && o.owner) {
       const ow = Life.get(o.owner);
       const [ax, ay] = this.anchor(o);

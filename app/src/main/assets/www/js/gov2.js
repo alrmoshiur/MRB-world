@@ -211,7 +211,8 @@ Object.assign(Gov, {
     const th = Game.townHall();
     const [cx, cy] = opts.near || [th ? th.gx + 1 : 24, th ? th.gy + 1 : 24];
     let best = null;
-    for (let gy = 0; gy <= MAP - d.h; gy++) for (let gx = 0; gx <= MAP - d.w; gx++) {
+    const LB = Game.landBox();
+    for (let gy = LB.y0; gy <= LB.y1 - d.h; gy++) for (let gx = LB.x0; gx <= LB.x1 - d.w; gx++) {
       let cost = 0, own = 0, ok = true;
       for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
         if (!Game.isUnlocked(x, y)) { ok = false; break; }

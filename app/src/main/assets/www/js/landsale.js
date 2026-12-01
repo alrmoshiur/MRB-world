@@ -28,7 +28,8 @@ Object.assign(Life, {
     const th = Game.townHall();
     const cx = th ? th.gx + 1 : MAP / 2, cy = th ? th.gy + 1 : MAP / 2;
     const out = [];
-    for (let gy = 0; gy <= MAP - h; gy++) for (let gx = 0; gx <= MAP - w; gx++) {
+    const LB = Game.landBox();
+    for (let gy = LB.y0; gy <= LB.y1 - h; gy++) for (let gx = LB.x0; gx <= LB.x1 - w; gx++) {
       let ok = true;
       for (let y = gy; y < gy + h && ok; y++) for (let x = gx; x < gx + w; x++) {
         const i = y * MAP + x, o = Game.at(x, y);

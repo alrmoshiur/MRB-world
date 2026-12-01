@@ -341,10 +341,7 @@ const Workers = {
       a.x += dx / d * step; a.y += dy / d * step;
     }
     this.agents = this.agents.filter(a => !a.done && Life.alive(Life.get(a.pid)));
-    if (this.agents.length > this.target() + 8) {
-      // too many after a change of day-part: let the extras walk in rather than pop away
-      for (const a of this.agents.slice(0, this.agents.length - this.target() - 8)) a.pts.length = Math.min(a.pts.length, a.i + 1);
-    }
+    // after a change of day-part extra walkers simply finish their trip (no new trips start until there are fewer)
   };
   Commute.pos = function (a) {
     const near = a.pts && (a.i === 0 || a.i >= a.pts.length - 2);

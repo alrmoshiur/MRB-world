@@ -2,7 +2,14 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.3.0.apk`](dist/MRB-World-v9.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.4.0.apk`](dist/MRB-World-v9.4.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.4: a huge island, owners, roads to new plots
+- **A much bigger island:** the map is now 128×128 tiles (it was 80×80), with far more forest, longer rivers, a second lake with an island and more ponds. Existing towns move to the middle of the new map automatically, and their buildings, land owners, water, permits and plans move with them.
+- **Who owns it:** tap any house, business, factory, public building, field, decoration or road. The first line says who owns it (a citizen, the government, or a public road paid for by a citizen) and whose land it stands on (theirs, a citizen's, government land or public land).
+- **Roads to new plots:** when there is no free plot beside a road, citizens look for one up to 8 tiles from a road. Before buying they check how a road can reach it over free land and add the road's cost to their budget. After buying they ask the government for a permit to build the connecting road (*Lane*) with their own money. They build their house only once the road is there, and a business's road is built before the business.
+- **People no longer blink away:** people working, shopping and chatting used to vanish and fade in again every few seconds. They now stay where they are; newcomers fade in and leavers fade out. Walkers finish their trip instead of disappearing on the road.
+- **Back button:** every panel opened from another one (Registry → citizen → home → business …) has a **‹** back button in its header that returns to the previous panel, on the same tab. Android's back key does the same.
 
 ## What's new in 9.3: the eye switch
 - **👁️ Hide buildings:** a new eye button at the end of the left buttons (labelled *Hide*). Tap it and every house, block of flats, shop, factory, public building and decoration disappears; roads, fields, water, trees and land stay visible. Tap it again (🙈 *Show*) to bring the buildings back.

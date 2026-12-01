@@ -1,6 +1,6 @@
 /* MRB World — a bigger country with water.
-   • The map is 80×80 tiles: much more forest around the town. Older 48×48 towns
-     are moved to the middle of the new map (everything shifts by two land blocks).
+   • The map is 128×128 tiles: a big island of forest around the town. Older 48×48
+     and 80×80 towns are moved to the middle of the new map.
    • Rivers, ponds and a lake with a small island. Water can't be built on or
      sold; the state can bridge rivers with roads.
    • The state can clear unwanted old trees and rocks.
@@ -20,24 +20,28 @@ const Water = {
     const locked = (x, y) => x >= 0 && y >= 0 && x < MAP && y < MAP && !s.chunks[Math.floor(y / CHUNK) * CHUNKS + Math.floor(x / CHUNK)];
     const ok = (x, y) => locked(x, y);
     const add = (x, y) => { if (ok(x, y)) out.add(y * MAP + x); };
+    const F = MAP / 80, S = v => Math.round(v * F);
     // a river winding from the north edge to the south edge, west of the town
-    let x = 6 + Math.floor(rnd() * 8);
+    let x = S(6) + Math.floor(rnd() * S(8));
     for (let y = 0; y < MAP; y++) {
       add(x, y); add(x + 1, y);
       if (rnd() < 0.35) x += rnd() < 0.5 ? -1 : 1;
-      x = Math.max(2, Math.min(18, x));
+      x = Math.max(2, Math.min(S(18), x));
     }
     // a second, smaller river in the east flowing to the sea
-    let y2 = 52 + Math.floor(rnd() * 10);
-    for (let xx = MAP - 1; xx > 58; xx--) { add(xx, y2); if (rnd() < 0.3) y2 += rnd() < 0.5 ? -1 : 1; y2 = Math.max(46, Math.min(74, y2)); }
-    // a lake with an island
-    const lx = 62 + Math.floor(rnd() * 6), ly = 10 + Math.floor(rnd() * 6);
-    for (let yy = ly - 5; yy <= ly + 5; yy++) for (let xx = lx - 6; xx <= lx + 6; xx++) {
-      const d = Math.hypot((xx - lx) / 6, (yy - ly) / 4.6);
-      if (d <= 1 && d > 0.34) add(xx, yy);
-    }
+    let y2 = S(52) + Math.floor(rnd() * S(10));
+    for (let xx = MAP - 1; xx > S(58); xx--) { add(xx, y2); if (rnd() < 0.3) y2 += rnd() < 0.5 ? -1 : 1; y2 = Math.max(S(46), Math.min(MAP - 6, y2)); }
+    // lakes with islands: one in the north-east, and on a big map another in the south-west
+    const lake = (lx, ly, rx, ry) => {
+      for (let yy = ly - ry - 1; yy <= ly + ry + 1; yy++) for (let xx = lx - rx - 1; xx <= lx + rx + 1; xx++) {
+        const d = Math.hypot((xx - lx) / rx, (yy - ly) / ry);
+        if (d <= 1 && d > 0.34) add(xx, yy);
+      }
+    };
+    lake(S(62) + Math.floor(rnd() * S(6)), S(10) + Math.floor(rnd() * S(6)), 6 * Math.min(F, 1.4), 4.6 * Math.min(F, 1.4));
+    if (MAP > 80) lake(S(22) + Math.floor(rnd() * S(6)), S(66) + Math.floor(rnd() * S(6)), 5.5, 4.2);
     // ponds
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < Math.round(7 * F * F); k++) {
       const px = 2 + Math.floor(rnd() * (MAP - 4)), py = 2 + Math.floor(rnd() * (MAP - 4));
       const r = 1 + rnd() * 1.2;
       for (let yy = py - 2; yy <= py + 2; yy++) for (let xx = px - 2; xx <= px + 2; xx++) if (Math.hypot(xx - px, yy - py) <= r) add(xx, yy);
@@ -96,9 +100,10 @@ function waterObj(x, y) { const i = y * MAP + x; let o = WATER_OBJ.get(i); if (!
   Game.migrate = function () {
     const s = this.s;
     // a town laid out on the old 48×48 map (a saved town, or a brand-new one built from the classic layout)
-    if (s.chunks && !s.mapSize) {
+    const fromSize = s.chunks ? (!s.mapSize ? OLD_MAP : s.mapSize) : MAP;
+    if (s.chunks && fromSize < MAP) {
       const oc = Math.round(Math.sqrt(s.chunks.length)), om = oc === CHUNKS ? MAP : oc * CHUNK;
-      const shiftC = Math.floor((CHUNKS - OLD_MAP / CHUNK) / 2), sh = shiftC * CHUNK;
+      const shiftC = Math.floor((CHUNKS - fromSize / CHUNK) / 2), sh = shiftC * CHUNK;
       const idx = i => (Math.floor(i / om) + sh) * MAP + (i % om) + sh;
       const chunks = new Array(CHUNKS * CHUNKS).fill(false);
       s.chunks.forEach((v, i) => { if (v) chunks[(Math.floor(i / oc) + shiftC) * CHUNKS + (i % oc) + shiftC] = true; });
@@ -116,6 +121,13 @@ function waterObj(x, y) { const i = y * MAP + x; let o = WATER_OBJ.get(i); if (!
         if (a.gx != null) { a.gx += sh; a.gy += sh; }
         if (a.tiles) a.tiles = a.tiles.map(([x, y]) => [x + sh, y + sh]);
         if (a.cx != null) { a.cx += shiftC; a.cy += shiftC; }
+      }
+      // water already on the map moves too; the new forest around it gets its own rivers and ponds
+      if (s.water) {
+        const old = new Set(s.water.map(i => idx(i)));
+        const inOld = i => { const x = i % MAP, y = Math.floor(i / MAP); return x >= sh && y >= sh && x < sh + fromSize && y < sh + fromSize; };
+        for (const i of Water.generate(s)) if (!inOld(i)) old.add(i);
+        s.water = [...old];
       }
       s._shiftPeople = sh;
       this.dirtyGrid = true;

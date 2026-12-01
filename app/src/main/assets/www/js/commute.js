@@ -144,7 +144,7 @@ const Commute = {
       a.x += dx / d * step; a.y += dy / d * step;
     }
     this.agents = this.agents.filter(a => !a.done && Life.alive(Life.get(a.pid)));
-    if (this.agents.length > this.target() + 6) this.agents.splice(0, this.agents.length - this.target() - 6);
+    // nobody is removed halfway: walkers finish their trip (new trips start only below the target)
   },
   pos(a) {
     // pedestrians use the sidewalk, cars keep to the right-hand lane
