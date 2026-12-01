@@ -7,7 +7,8 @@
  * MySQL password never leaves the server.
  *
  *   GET  api.php?action=ping
- *   POST api.php?action=register            {"name":"Town"}           -> {town_id, token}
+ *   POST api.php?action=register            {"name":"Town"}           -> {town_id, token}   (auto connect: no password needed)
+ *   GET  api.php?action=verify&id=TOWN&key=KEY                        -> is this game ID + secret key valid?
  *   POST api.php?action=sync      (X-Town-Token)  {meta,state,citizens,news,properties,ledger}
  *   GET  api.php?action=town&id=TOWN
  *   GET  api.php?action=citizens&id=TOWN[&q=&filter=alive|dead|all&sort=age|name|balance&limit=&offset=]
@@ -27,7 +28,7 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 $CFG = require __DIR__ . '/config.php';
 session_name('mrbadmin');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
@@ -47,7 +48,7 @@ function requireRead(string $town): void {
         $st = db()->prepare('SELECT token_hash FROM mrb_towns WHERE id = ?');
         $st->execute([$town]);
         $h = $st->fetchColumn();
-        if ($h && hash_equals($h, hash('sha256', $tok))) return;
+        if ($h && keyMatches($h, $tok)) return;
     }
     fail('Login required', 401);
 }
@@ -122,8 +123,25 @@ function body(): array {
     return $d;
 }
 function townId(): string {
-    $id = (string)($_GET['id'] ?? '');
+    $id = strtolower(trim((string)($_GET['id'] ?? '')));
     if (!preg_match('/^[a-z0-9-]{6,24}$/', $id)) fail('Invalid town id');
+    return $id;
+}
+/** secret keys are typed by people: ignore case, spaces and dashes (old long hex keys still work) */
+function normKey(string $k): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $k)); }
+function keyMatches(string $hash, string $tok): bool {
+    if ($tok === '') return false;
+    return hash_equals($hash, hash('sha256', normKey($tok))) || hash_equals($hash, hash('sha256', $tok));
+}
+function newKey(): string {
+    $a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $k = '';
+    for ($i = 0; $i < 16; $i++) $k .= $a[random_int(0, strlen($a) - 1)];
+    return implode('-', str_split($k, 4));
+}
+function newTownId(): string {
+    $a = 'abcdefghjkmnpqrstuvwxyz23456789';
+    do { $id = 'mrb-'; for ($i = 0; $i < 8; $i++) $id .= $a[random_int(0, strlen($a) - 1)];
+         $st = db()->prepare('SELECT 1 FROM mrb_towns WHERE id = ?'); $st->execute([$id]); } while ($st->fetchColumn());
     return $id;
 }
 function requireToken(string $town): array {
@@ -131,8 +149,8 @@ function requireToken(string $town): array {
     $st = db()->prepare('SELECT * FROM mrb_towns WHERE id = ?');
     $st->execute([$town]);
     $row = $st->fetch();
-    if (!$row) fail('Town not found', 404);
-    if (!$tok || !hash_equals($row['token_hash'], hash('sha256', $tok))) fail('Invalid town key', 403);
+    if (!$row) fail('Game ID not found', 404);
+    if (!keyMatches($row['token_hash'], $tok)) { usleep(400000); fail('Wrong secret key for this Game ID', 403); }
     return $row;
 }
 function s($v, int $max) { return $v === null ? null : mb_substr((string)$v, 0, $max); }
@@ -174,14 +192,63 @@ case 'towns': {
 case 'register': {
     if ($method !== 'POST') fail('POST required', 405);
     $d = body();
-    if (!isAdmin() && !checkPassword((string)($d['password'] ?? ''))) { sleep(1); fail('Wrong password', 403); }
+    $open = $CFG['open_registration'] ?? true;
+    if (!$open && !isAdmin() && !checkPassword((string)($d['password'] ?? ''))) { sleep(1); fail('Registration needs the admin password', 403); }
+    // at most 20 new game profiles per day from one internet address
+    $ip = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|mrb');
+    $pdo = db();
+    $pdo->prepare('DELETE FROM mrb_registrations WHERE created_at < ?')->execute([gmdate('Y-m-d H:i:s', time() - 86400)]);
+    $c = $pdo->prepare('SELECT COUNT(*) FROM mrb_registrations WHERE ip_hash = ?'); $c->execute([$ip]);
+    if (!isAdmin() && (int)$c->fetchColumn() >= ($CFG['registrations_per_day'] ?? 20)) fail('Too many new profiles from this connection today. Try again tomorrow.', 429);
     $name = trim(s($d['name'] ?? 'My Town', 80) ?? 'My Town') ?: 'My Town';
-    $id = 'town-' . substr(bin2hex(random_bytes(8)), 0, 12);
-    $token = bin2hex(random_bytes(24));
+    $id = newTownId();
+    $token = newKey();
     $now = gmdate('Y-m-d H:i:s');
-    db()->prepare('INSERT INTO mrb_towns (id, name, token_hash, created_at, updated_at) VALUES (?,?,?,?,?)')
-        ->execute([$id, $name, hash('sha256', $token), $now, $now]);
+    $pdo->prepare('INSERT INTO mrb_towns (id, name, token_hash, created_at, updated_at) VALUES (?,?,?,?,?)')
+        ->execute([$id, $name, hash('sha256', normKey($token)), $now, $now]);
+    $pdo->prepare('INSERT INTO mrb_registrations (ip_hash, town_id, created_at) VALUES (?,?,?)')->execute([$ip, $id, $now]);
     out(['ok' => true, 'town_id' => $id, 'token' => $token]);
+}
+
+case 'verify': {
+    $town = townId();
+    $row = requireToken($town);
+    $c = db()->prepare('SELECT COUNT(*) total, SUM(alive) living FROM mrb_citizens WHERE town_id=?'); $c->execute([$town]);
+    $r = $c->fetch();
+    out(['ok' => true, 'id' => $row['id'], 'name' => $row['name'], 'date' => $row['game_date'], 'population' => (int)$row['population'], 'citizens' => (int)$r['total'],
+        'updated' => $row['updated_at'], 'hasState' => !empty($row['state'])]);
+}
+
+case 'admin_towns': {
+    if (!isAdmin()) fail('Login required', 401);
+    $rows = db()->query('SELECT t.id, t.name, t.game_date, t.game_month, t.population, t.meta, t.created_at, t.updated_at,
+        (SELECT COUNT(*) FROM mrb_citizens c WHERE c.town_id = t.id) records FROM mrb_towns t ORDER BY t.updated_at DESC')->fetchAll();
+    foreach ($rows as &$r) {
+        $m = $r['meta'] ? json_decode($r['meta'], true) : [];
+        $r['summary'] = ['treasuryTaka' => $m['treasuryTaka'] ?? null, 'happiness' => $m['happiness'] ?? null, 'level' => $m['level'] ?? null,
+            'food' => $m['market']['foodNeedsMet'] ?? null, 'enterprises' => $m['enterprises'] ?? null, 'wealth' => $m['wealth'] ?? null];
+        unset($r['meta']);
+    }
+    out(['ok' => true, 'towns' => $rows]);
+}
+
+case 'admin_rekey': {
+    if (!isAdmin()) fail('Login required', 401);
+    if ($method !== 'POST') fail('POST required', 405);
+    $town = townId();
+    $token = newKey();
+    db()->prepare('UPDATE mrb_towns SET token_hash = ? WHERE id = ?')->execute([hash('sha256', normKey($token)), $town]);
+    out(['ok' => true, 'town_id' => $town, 'token' => $token]);
+}
+
+case 'admin_delete': {
+    if (!isAdmin()) fail('Login required', 401);
+    if ($method !== 'POST') fail('POST required', 405);
+    $town = townId();
+    $pdo = db();
+    foreach (['mrb_citizens', 'mrb_news', 'mrb_properties', 'mrb_ledger', 'mrb_enterprises', 'mrb_permits'] as $t) $pdo->prepare("DELETE FROM $t WHERE town_id = ?")->execute([$town]);
+    $pdo->prepare('DELETE FROM mrb_towns WHERE id = ?')->execute([$town]);
+    out(['ok' => true]);
 }
 
 case 'sync': {
@@ -312,6 +379,7 @@ case 'citizen': {
     $c['children'] = json_decode($c['children'] ?: '[]', true);
     $sim = json_decode($c['sim'] ?: 'null', true);
     $c['story'] = $sim['ev'] ?? [];
+    $c['full'] = $sim && !empty($sim['full']) ? array_intersect_key($sim, array_flip(['fed', 'spentM', 'loan', 'bond', 'plan', 'self', 'ben', 'estate', 'pay'])) : null;
     unset($c['sim'], $c['town_id']);
     $ids = array_filter(array_merge([$c['father_id'], $c['mother_id'], $c['spouse_id']], $c['children']));
     $names = [];

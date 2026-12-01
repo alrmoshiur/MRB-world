@@ -280,6 +280,7 @@ const Market = {
     const schoolKids = L.living.filter(p => L.ageM(p) >= 72 && L.ageM(p) < 216).length;
     const freeSchoolShare = schoolKids ? Math.min(1, freeSchool / schoolKids) : 1;
     let fedSum = 0, fedN = 0, curTier = 0;
+    const savers = new Set((Game.s.life.permits || []).filter(a => a.st === 'pending').map(a => a.by));
     for (const p of people) {
       const a = L.ageM(p);
       if (covered.has(p.id)) continue;   // a parent buys for them
@@ -299,7 +300,7 @@ const Market = {
         if (g === 'schooling') q = ch * kids.filter(k => L.ageM(k) >= 72).length * (1 - freeSchoolShare);
         if (g === 'health' && freeHealth > 0) { const f = Math.min(q, freeHealth); freeHealth -= f; q -= f; }
         if (tier === 3) {
-          if (p.bal < basicCost * 3) continue;
+          if (p.bal < basicCost * 3 || savers.has(p.id)) continue;   // people saving for their project skip comforts
           q *= LUX[cls] * (1.15 - thrift);
         }
         if (q <= 0) continue;
@@ -394,7 +395,11 @@ const Market = {
       for (const g in R0.out) if (GOODS[g].svc && m.last[g] && m.last[g].dem < 3) rev *= 0.5;
     }
     const wage = this.wageM(t);
-    return (rev - cost - wage) / wage + short * 1.5;   // >0: profitable; shortages make it attractive
+    const opp = (rev - cost - wage) / wage + short * 1.5;   // >0: profitable; shortages make it attractive
+    // food first, then the basics; comforts come last
+    const outs = R0.crops ? ['grain'] : Object.keys(R0.out);
+    const w = Math.max(...outs.map(g => FOOD.has(g) || ['feed', 'milk', 'eggs', 'meat', 'fruit'].includes(g) ? 1.5 : ['clothes', 'cloth', 'cotton', 'wool', 'soap', 'health', 'bricks', 'spice', 'street', 'schooling'].includes(g) ? 1.1 : 0.6));
+    return opp > 0 ? opp * w : opp;
   },
   /* how many workers a workplace can keep busy: enough to supply its customers */
   laborDemand(slot) {

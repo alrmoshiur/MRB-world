@@ -138,12 +138,13 @@ const Cloud = {
       vehicle: p.car ? VEHICLES[p.car.m].name : null, traits: p.tr ? p.tr.join('/') : null,
       wish: p.dead == null && Life.wish ? Life.wish(p).t : null, activity: p.dead == null && Life.activity ? Life.activity(p).t : null, mood: p.dead == null && Life.mood ? Life.mood(p) : null,
       ...this.money(p),
-      sim: { tr: p.tr || null, car: p.car || null, cls: p.cls ?? null, rej: p.rej || null, spent: Math.round(p.spent || 0), life: p.life, home: p.home, job: p.job, wantKids: p.wantKids, due: p.due, pregBy: p.pregBy || null, lastBirth: p.lastBirth, marryAge: p.marryAge, look: p.look, sy: p.sy, uy: p.uy, edu: p.edu, dead: p.dead, widow: p.widow, married: p.married, mv: p.mv ?? null, ev: p.ev.slice(-15) },
+      // the complete citizen record, so a town loaded on another phone continues exactly
+      sim: Object.assign({}, p, { ev: p.ev.slice(-25), full: 1 }),
     };
   },
   /* money & land in taka for the online database (internal units stay in balance/netWorth) */
   money(p) {
-    if (!window.Land || !window.Gov) return {};
+    if (!window.Land || !(typeof Gov !== 'undefined')) return {};
     const m = Life.month();
     if (this._rankM !== m) {
       this._rankM = m;
@@ -173,13 +174,13 @@ const Cloud = {
       wealth: Math.round(sm.wealth), taxPerMin: Math.round(Life.taxPerMin()), happiness: Game.happiness(),
       townHall: Game.thInfo().name, stats: Game.s.life.stats, updatedAt: Date.now(),
       cars: Life.living.filter(p => p.car).length, enterprises: Game.s.buildings.filter(b => b.priv).length,
-      ...(window.Gov ? { treasuryTaka: Math.round(Game.s.coins * TK_SCALE), taxRates: Gov.g.r, landPriceTaka: Math.round(Life.landPrice() * TK_SCALE),
+      ...((typeof Gov !== 'undefined') ? { treasuryTaka: Math.round(Game.s.coins * TK_SCALE), taxRates: Gov.g.r, landPriceTaka: Math.round(Life.landPrice() * TK_SCALE),
         budgetThisYear: { income: Math.round(Gov.sum(Gov.g.y.in) * TK_SCALE), spending: Math.round(Gov.sum(Gov.g.y.out) * TK_SCALE) },
         budgetLastMonth: Gov.g.lastMo ? { income: Math.round(Gov.sum(Gov.g.lastMo.in) * TK_SCALE), spending: Math.round(Gov.sum(Gov.g.lastMo.out) * TK_SCALE), vat: Math.round((Gov.g.lastMo.in.vat || 0) * TK_SCALE),
           incomeByKind: Object.fromEntries(Object.entries(Gov.g.lastMo.in).map(([k, v]) => [k, Math.round(v * TK_SCALE)])), spendingByKind: Object.fromEntries(Object.entries(Gov.g.lastMo.out).map(([k, v]) => [k, Math.round(v * TK_SCALE)])) } : null,
         governmentLandTiles: Gov.govTiles ? Gov.govTiles() : 0,
         selfEmployed: Life.living.filter(p => p.job === 'self').length, privateLandTiles: [...Land.counts().values()].reduce((a, e) => a + e.tiles, 0) } : {}),
-      ...(window.Market && Game.s.market ? { market: { foodNeedsMet: Math.round((Game.s.market.fed ?? 1) * 100), foodGrownHere: Math.round((Game.s.market.foodSelf ?? 0) * 100), importsTaka: Math.round(((Game.s.market.trade || {}).imp || 0) * TK_SCALE), exportsTaka: Math.round(((Game.s.market.trade || {}).exp || 0) * TK_SCALE),
+      ...((typeof Market !== 'undefined') && Game.s.market ? { market: { foodNeedsMet: Math.round((Game.s.market.fed ?? 1) * 100), foodGrownHere: Math.round((Game.s.market.foodSelf ?? 0) * 100), importsTaka: Math.round(((Game.s.market.trade || {}).imp || 0) * TK_SCALE), exportsTaka: Math.round(((Game.s.market.trade || {}).exp || 0) * TK_SCALE),
         pricesTaka: Object.fromEntries(Object.keys(GOODS).map(g => [g, Math.round(Game.s.market.p[g] * TK_SCALE)])), shortages: Market.shortages(6).map(([g]) => GOODS[g].n) } } : {}),
     };
   },
@@ -394,6 +395,15 @@ const Cloud = {
   },
   fromRecord(id, r) {
     const sim = r.sim || {};
+    if (sim.full) {
+      const p = Object.assign({}, sim, { id });
+      delete p.full;
+      p.kids = Array.isArray(p.kids) ? p.kids : p.kids ? Object.values(p.kids) : [];
+      p.ev = Array.isArray(p.ev) ? p.ev : p.ev ? Object.values(p.ev) : [];
+      p.look = Array.isArray(p.look) ? p.look : p.look ? Object.values(p.look) : [id % 5, id % 5, id % 8];
+      p.simHome = p.home || null; p.home = null; p.homeName = r.home;
+      return p;
+    }
     const children = Array.isArray(r.children) ? r.children : r.children ? Object.values(r.children) : [];
     const ev = Array.isArray(sim.ev) ? sim.ev : sim.ev ? Object.values(sim.ev) : [];
     return {

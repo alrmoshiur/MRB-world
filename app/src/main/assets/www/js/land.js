@@ -69,11 +69,18 @@ const Land = {
     const useZones = opts.zones && !opts.ownOnly && d.cat === 'house' && Object.keys(zones).length > 0;
     const th = Game.townHall();
     const [cx, cy] = opts.near || [th ? th.gx + 1 : 24, th ? th.gy + 1 : 24];
+    // land bought for a business that waits for its permit is kept free
+    const reserved = new Set();
+    for (const a of (Game.s.life && Game.s.life.permits) || []) {
+      if (a.st !== 'pending' || a.gx == null || !BUILDINGS[a.type] || opts.forApp === a.id) continue;
+      const ad = BUILDINGS[a.type];
+      for (let y = a.gy; y < a.gy + ad.h; y++) for (let x = a.gx; x < a.gx + ad.w; x++) reserved.add(y * MAP + x);
+    }
     let best = null;
     for (let gy = 0; gy <= MAP - d.h; gy++) for (let gx = 0; gx <= MAP - d.w; gx++) {
       let cost = 0, own = 0, ok = true;
       for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
-        if (!Game.isUnlocked(x, y)) { ok = false; break; }
+        if (!Game.isUnlocked(x, y) || reserved.has(y * MAP + x)) { ok = false; break; }
         const o = Game.at(x, y);
         if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
         const i = y * MAP + x, ow = a[i];
@@ -388,7 +395,7 @@ Object.assign(Life, {
     const counts = {};
     for (const b of Game.s.buildings) counts[b.type] = (counts[b.type] || 0) + 1;
     const opp = {};
-    for (const t of types) opp[t] = window.Market ? Market.opportunity(t) : 0;
+    for (const t of types) opp[t] = (typeof Market !== 'undefined') ? Market.opportunity(t) : 0;
     const bestOpp = Math.max(0, ...Object.values(opp));
     for (const p of this.living) {
       const a = this.ageM(p);

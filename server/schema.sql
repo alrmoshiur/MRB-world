@@ -125,3 +125,12 @@ CREATE TABLE IF NOT EXISTS mrb_permits (
   status          VARCHAR(20)  NOT NULL,
   PRIMARY KEY (town_id, pid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v4: rate limit for automatic registration ("auto connect")
+CREATE TABLE IF NOT EXISTS mrb_registrations (
+  id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+  ip_hash    CHAR(64)    NOT NULL,
+  town_id    VARCHAR(24) NOT NULL,
+  created_at DATETIME    NOT NULL,
+  KEY ip (ip_hash, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

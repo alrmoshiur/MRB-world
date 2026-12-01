@@ -49,7 +49,7 @@ const World = {
     if (!r.on && t >= r.next) {
       r.on = true; r.until = t + (55 + Math.random() * 35) * 1000;
       const n = Game.rainBoost();
-      if (window.UI) UI.toast(n ? `Rain shower! ${n} crop field${n > 1 ? 's' : ''} grow faster` : 'Rain shower! Good for the crops', '🌧️');
+      if ((typeof UI !== 'undefined')) UI.toast(n ? `Rain shower! ${n} crop field${n > 1 ? 's' : ''} grow faster` : 'Rain shower! Good for the crops', '🌧️');
     } else if (r.on && t >= r.until) {
       r.on = false; r.next = t + (240 + Math.random() * 300) * 1000;
       this.rainbowUntil = t + 30000;

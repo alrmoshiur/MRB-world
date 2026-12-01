@@ -44,7 +44,7 @@ Object.assign(Sprites, {
   },
   forget(type) {
     for (const k in this.cache) if (k.indexOf('b:' + type) === 0) delete this.cache[k];
-    if (window.UI && UI.thumbs) delete UI.thumbs[type];
+    if ((typeof UI !== 'undefined') && UI.thumbs) delete UI.thumbs[type];
   },
 
   /* ---- shape helpers ---- */

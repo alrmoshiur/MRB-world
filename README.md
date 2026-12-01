@@ -2,7 +2,26 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.0.0.apk`](dist/MRB-World-v9.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.1.0.apk`](dist/MRB-World-v9.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.1: one-tap database profiles
+
+- **MySQL and Firebase together:** both online databases can be connected at the same time, each with its own status and sync.
+- **⚡ Auto connect to database:**
+  - One tap in Settings › Online database creates the game's own profile on your website, with a **Game ID** and a **secret key**, and starts the live sync. No admin password is needed.
+  - The app uses `https://capacanbd.com/mrbworld` by default; the address can be changed.
+  - The key can be shown, hidden or copied, and is never uploaded inside the saved game.
+- **Load an earlier profile:** enter a Game ID and secret key to bring that town back on any phone. 🔎 **Check** shows the town before you load it.
+- **Complete citizen records:** every citizen is now stored completely (including loans, bonds, plans, budget and inheritance), so a loaded town continues exactly.
+- **Admin website:**
+  - A page listing all game profiles, with search.
+  - For each profile: overview, government budget (income and spending by kind, tax rates), market (food, imports, exports, prices, shortages), and citizens with pay, cash, net worth, land and wealth rank. Tap anyone for the full record.
+  - Also businesses, permits, properties, the ledger and the news, all in taka.
+  - The admin can create a new secret key for a player who lost theirs, or delete a profile.
+- **Fixed:**
+  - The town's treasury, budget, market and each citizen's taka values were not being sent to the online database.
+  - Citizens were choosing businesses at random instead of by what the market needs; they now really follow shortages and profit, food first.
+  - Applicants no longer spend their savings on comforts, and their families no longer build a house on the land bought for the business.
 
 ## What's new in 9.0: a bigger country with water, and credit at 10%
 

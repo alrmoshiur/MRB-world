@@ -12,4 +12,7 @@ return [
     // Admin password for the dashboard and for connecting a town from the app.
     // Create the hash with:  php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"
     'admin_password_hash' => '',
+    // Auto connect: every game can create its own profile (Game ID + secret key) without the admin password.
+    'open_registration' => true,
+    'registrations_per_day' => 20,   // new profiles allowed per day from one internet address
 ];
