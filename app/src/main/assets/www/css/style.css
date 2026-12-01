@@ -583,3 +583,6 @@ input.text:focus { border-color: var(--gold); }
   .founder img { width: 56px !important; height: 56px !important; }
   .modal p { margin: 4px 0 8px; font-size: 14px; }
 }
+
+/* the eye switch: buildings hidden */
+#btn-xray.active { background: linear-gradient(#d6f0ff, #8fd0ff); box-shadow: 0 4px 0 #3a8fc4, 0 6px 12px rgba(0,0,0,.2); }

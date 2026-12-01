@@ -2,7 +2,12 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.2.1.apk`](dist/MRB-World-v9.2.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.3.0.apk`](dist/MRB-World-v9.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.3: the eye switch
+- **👁️ Hide buildings:** a new eye button at the end of the left buttons (labelled *Hide*). Tap it and every house, block of flats, shop, factory, public building and decoration disappears; roads, fields, water, trees and land stay visible. Tap it again (🙈 *Show*) to bring the buildings back.
+- **Footprints:** each hidden building leaves a light coloured outline with an icon, so you can still see which land is taken: 🏠 homes (blue), 🏪 private businesses (orange), 🏢/🏛️ state buildings (purple), decorations (green), 🚧 dashed while under construction. Tap a footprint to open that building.
+- **Build while it's on:** roads and buildings can be placed as usual, so planning streets is easy.
 
 ## What's new in 9.2: selling government land, and decisions that wait for you
 - **Citizens ask to buy government land:** citizens can't buy or build on government land (blue). When a family needs a home or someone wants to open a business and no free land is left, they can ask the government to sell them one plot of 2×2 tiles. These requests are **never approved automatically**.
