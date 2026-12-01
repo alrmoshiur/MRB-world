@@ -324,8 +324,8 @@ const Life = {
     return slots;
   },
   wageOf(type, edu) { const j = JOBS[type]; return j ? j[2] * (1 + 0.2 * Math.max(0, edu - j[3])) : 0; },
-  jobType(p) { if (!p.job) return null; if (p.job === 'farm') return 'field'; if (p.job === 'self') return 'self'; const b = this.bmap.get(p.job) || Game.s.buildings.find(x => x.id === p.job); return b ? b.type : null; },
-  jobTitle(p) { const t = this.jobType(p); return t ? JOBS[t][1] : null; },
+  jobType(p) { if (!p.job) return null; if (p.job !== 'farm' && p.job !== 'self' && !this.bmap.has(p.job) && !Game.s.buildings.some(x => x.id === p.job)) return null; if (p.job === 'farm') return 'field'; if (p.job === 'self') return 'self'; const b = this.bmap.get(p.job) || Game.s.buildings.find(x => x.id === p.job); return b ? b.type : null; },
+  jobTitle(p) { const t = this.jobType(p); return t && JOBS[t] ? JOBS[t][1] : null; },
   jobs() {
     const seekers = this.living.filter(p => !p.job && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
     if (!seekers.length) return;

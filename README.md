@@ -2,7 +2,7 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.2.0.apk`](dist/MRB-World-v9.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.2.1.apk`](dist/MRB-World-v9.2.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
 ## What's new in 9.2: selling government land, and decisions that wait for you
 - **Citizens ask to buy government land:** citizens can't buy or build on government land (blue). When a family needs a home or someone wants to open a business and no free land is left, they can ask the government to sell them one plot of 2×2 tiles. These requests are **never approved automatically**.

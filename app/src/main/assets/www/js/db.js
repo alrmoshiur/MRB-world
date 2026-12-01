@@ -124,6 +124,7 @@ const Cloud = {
   dashboardUrl() { const c = this.cfg(); return c.server && c.townId ? c.server.replace(/api\.php$/, '') + '?town=' + encodeURIComponent(c.townId) : ''; },
 
   /* ---------- shared record format ---------- */
+  safe(fn, dflt = null) { try { return fn(); } catch (e) { console.warn('sync field', e); return dflt; } },
   record(p) {
     const b = p.home ? Life.bmap.get(p.home) : null;
     return {
@@ -136,8 +137,8 @@ const Cloud = {
       home: b ? `${BUILDINGS[b.type].name} #${b.id}` : null,
       wealthClass: Life.wealthClass ? Life.wealthClass(p).name : null, netWorth: Life.netWorth ? Math.round(Life.netWorth(p)) : Math.round(p.bal),
       vehicle: p.car ? VEHICLES[p.car.m].name : null, traits: p.tr ? p.tr.join('/') : null,
-      wish: p.dead == null && Life.wish ? Life.wish(p).t : null, activity: p.dead == null && Life.activity ? Life.activity(p).t : null, mood: p.dead == null && Life.mood ? Life.mood(p) : null,
-      ...this.money(p),
+      wish: this.safe(() => p.dead == null && Life.wish ? Life.wish(p).t : null), activity: this.safe(() => p.dead == null && Life.activity ? Life.activity(p).t : null), mood: this.safe(() => p.dead == null && Life.mood ? Life.mood(p) : null),
+      ...(this.safe(() => this.money(p)) || {}),
       // the complete citizen record, so a town loaded on another phone continues exactly
       sim: Object.assign({}, p, { ev: p.ev.slice(-25), full: 1 }),
     };

@@ -316,8 +316,8 @@ Object.assign(Life, {
     if (part === 'night') return { i: '😴', t: 'Sleeping' };
     if (a < 3) return { i: '🍼', t: 'At home with family' };
     const st = this.isStudent(p);
-    const job = p.job;
     const jt = this.jobType(p);
+    const job = jt ? p.job : null;   // a workplace that was pulled down is no job
     const place = job === 'farm' ? 'the town farms' : job ? (this.bmap.get(job) && this.bmap.get(job).ent ? this.bmap.get(job).ent.name : BUILDINGS[jt] ? BUILDINGS[jt].name : 'work') : '';
     if (part === 'morning') {
       if (st) return { i: '🎒', t: st === 'school' ? 'Going to school' : 'Going to university' };
@@ -330,7 +330,7 @@ Object.assign(Life, {
         const b = this.bmap.get(job);
         if (b && b.priv && b.owner === p.id) return { i: '👔', t: `Running ${place}` };
         if (jt === 'field' || jt === 'farmplot') return { i: '🌾', t: `Farming at ${place}` };
-        return { i: '🛠️', t: `Working as ${JOBS[jt][1]} at ${place}` };
+        return { i: '🛠️', t: JOBS[jt] ? `Working as ${JOBS[jt][1]} at ${place}` : `Working at ${place}` };
       }
       if (a >= LIFE.RETIRE) return [{ i: '🌳', t: 'Walking in the park' }, { i: '🏠', t: 'Relaxing at home' }, { i: '🗣️', t: 'Chatting with neighbours' }, { i: '📰', t: 'Reading the news' }, { i: '🧺', t: 'Shopping at the market' }][h];
       if (a >= 18) return { i: '🔎', t: 'Looking for work' };

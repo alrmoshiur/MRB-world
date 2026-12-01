@@ -272,3 +272,15 @@ Object.assign(UI.acts, {
   },
   cloudDash() { const u = Cloud.dashboardUrl(); if (!u) return; if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(u); else window.open(u, '_blank'); },
 });
+
+/* one citizen whose data can't be read must never stop the whole upload */
+(function guardRecord() {
+  const base = Cloud.record;
+  Cloud.record = function (p) {
+    try { return base.call(this, p); }
+    catch (e) {
+      console.warn('citizen record', p && p.id, e);
+      return { id: p.id, name: `${p.fn || ''} ${p.ln || ''}`.trim(), first: p.fn, last: p.ln, alive: p.dead == null, balance: Math.round(p.bal || 0), sim: Object.assign({}, p, { ev: (p.ev || []).slice(-25), full: 1 }) };
+    }
+  };
+})();
