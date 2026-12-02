@@ -47,6 +47,9 @@ const Scene = {
     for (const r of this.ricks) busy.add(r.pid);
     const ok = p => p && Life.alive(p) && !busy.has(p.id);
     const take = arr => arr.filter(ok);
+    // lists of people are made once per pick (they were re-filtered for every building)
+    const memo = new Map();
+    const L = (key, f) => { let v = memo.get(key); if (!v) memo.set(key, v = Life.living.filter(f)); return v; };
     const MAX = 170;
     const add = (p, b, kind, gx, gy, extra = {}) => {
       if (list.length >= MAX || !ok(p)) return false;
@@ -65,10 +68,10 @@ const Scene = {
       if (b.cons === undefined || b.type === 'road' || b.type === 'path' || night || !visible(b)) continue;
       const d = BUILDINGS[b.type];
       const owner = Life.get(b.owner);
-      let crew = take(Life.living.filter(x => x.job === 'self' && x.self === 'builder' && x.site === b.id));
+      let crew = take(L('builders', x => x.job === 'self' && x.self === 'builder').filter(x => x.site === b.id));
       if (owner && crew.length < 3) crew = crew.concat(take([owner]));
-      if (crew.length < 2) crew = crew.concat(take(Life.living.filter(x => x.job === 'self' && x.self === 'builder')).slice(0, 2 - crew.length));
-      if (crew.length < 2) crew = crew.concat(take(Life.living.filter(x => Life.age(x) >= 18 && Life.age(x) < 60 && !x.job && !crew.includes(x))).slice(0, 2 - crew.length));
+      if (crew.length < 2) crew = crew.concat(take(L('builders', x => x.job === 'self' && x.self === 'builder')).slice(0, 2 - crew.length));
+      if (crew.length < 2) crew = crew.concat(take(L('idle', x => Life.age(x) >= 18 && Life.age(x) < 60 && !x.job).filter(x => !crew.includes(x))).slice(0, 2 - crew.length));
       crew.slice(0, 4).forEach((p, i) => add(p, b, i % 3 === 2 ? 'carry' : 'build', b.gx + 0.3 + (i * 0.7) % d.w, b.gy + d.h + 0.15, { helmet: true, vest: '#ff8c1a', span: 0.5 }));
     }
     // 2) land bought in the last two months: the new owner pegs it out with a surveyor
@@ -96,7 +99,7 @@ const Scene = {
       const staff = take(Life.workers.get(b.id) || []);
       if (b.type === 'school' || b.type === 'university') {
         const st = b.type === 'school' ? 'school' : 'university';
-        const pupils = day ? take(Life.living.filter(x => Life.isStudent(x) === st)).slice(0, 8) : [];
+        const pupils = day ? take(L('st:' + st, x => Life.isStudent(x) === st)).slice(0, 8) : [];
         pupils.forEach((p, i) => add(p, b, i % 3 === 0 ? 'chat' : 'play', b.gx + d.w / 2 + (i % 2 ? 0.4 : -0.4), b.gy + d.h + 0.6, { r: 0.5 + (i % 3) * 0.25, bag: true }));
         if (staff[0] && working) add(staff[0], b, 'wave', b.gx + d.w * 0.3, b.gy + d.h + 0.3, { vest: '#6c5ce7' });
         if (staff[1] && working) add(staff[1], b, 'chat', b.gx + d.w * 0.75, b.gy + d.h + 0.25, { vest: '#6c5ce7' });
@@ -105,7 +108,7 @@ const Scene = {
       if (b.type === 'townhall') {
         if (working) staff.slice(0, 2).forEach((p, i) => add(p, b, i ? 'chat' : 'stand', b.gx + d.w * (0.35 + i * 0.35), b.gy + d.h + 0.2, { vest: '#34495e' }));
         // job seekers queue at the Town Hall
-        if (day) take(Life.living.filter(x => !x.job && Life.ageM(x) >= 216 && Life.age(x) < LIFE.RETIRE && !Life.isStudent(x))).slice(0, 5)
+        if (day) take(L('seekers', x => !x.job && Life.ageM(x) >= 216 && Life.age(x) < LIFE.RETIRE && !Life.isStudent(x))).slice(0, 5)
           .forEach((p, i) => add(p, b, 'queue', b.gx + d.w + 0.35, b.gy + 0.4 + i * 0.5));
         continue;
       }
@@ -137,7 +140,7 @@ const Scene = {
         if (staff[1]) add(staff[1], b, 'sweep', b.gx + d.w * 0.75, b.gy + d.h + 0.16, { vest: '#ffffff' });
         if (staff[2]) add(staff[2], b, 'carry', b.gx + d.w * 0.5, b.gy + d.h + 0.35, { span: 0.6 });
         // customers
-        take(Life.living.filter(x => !x.job && Life.age(x) >= 16 && this.hash(x.id + m) < 0.1)).slice(0, 2)
+        take(L('free16', x => !x.job && Life.age(x) >= 16).filter(x => this.hash(x.id + m) < 0.1)).slice(0, 2)
           .forEach((p, i) => add(p, b, 'chat', b.gx + d.w * 0.35 + 0.5 + i * 0.4, b.gy + d.h + 0.45));
         continue;
       }

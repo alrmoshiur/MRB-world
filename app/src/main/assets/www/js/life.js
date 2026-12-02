@@ -707,18 +707,22 @@ const Life = {
 
   /* ================= stats ================= */
   summary() {
-    const liv = this.living;
-    const adults = liv.filter(p => this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
-    const employed = adults.filter(p => p.job).length;
-    const homeless = liv.filter(p => !p.home).length;
-    const kids = liv.filter(p => this.ageM(p) < 216).length;
-    const seniors = liv.filter(p => this.ageM(p) >= LIFE.RETIRE * 12).length;
-    const couples = liv.filter(p => p.g === 'm' && p.spouse).length;
-    const wealth = liv.reduce((a, p) => a + p.bal, 0);
-    const avgAge = liv.length ? liv.reduce((a, p) => a + this.ageM(p), 0) / liv.length / 12 : 0;
+    // one pass over the town (this is read often, with thousands of citizens)
+    const liv = this.living, R12 = LIFE.RETIRE * 12;
+    let adults = 0, employed = 0, homeless = 0, kids = 0, seniors = 0, couples = 0, wealth = 0, ageSum = 0, men = 0;
+    for (const p of liv) {
+      const a = this.ageM(p);
+      ageSum += a; wealth += p.bal;
+      if (!p.home) homeless++;
+      if (p.g === 'm') { men++; if (p.spouse) couples++; }
+      if (a < 216) kids++;
+      else if (a >= R12) seniors++;
+      else if (!this.isStudent(p)) { adults++; if (p.job) employed++; }
+    }
+    const avgAge = liv.length ? ageSum / liv.length / 12 : 0;
     const jobsTotal = this.jobSlots().reduce((a, s) => a + s.n, 0);
-    return { pop: liv.length, adults: adults.length, employed, unemployed: adults.length - employed, homeless, kids, seniors, couples, wealth, avgAge, jobsTotal,
-      men: liv.filter(p => p.g === 'm').length, women: liv.filter(p => p.g === 'f').length, dead: this.people.size - liv.length };
+    return { pop: liv.length, adults, employed, unemployed: adults - employed, homeless, kids, seniors, couples, wealth, avgAge, jobsTotal,
+      men, women: liv.length - men, dead: this.people.size - liv.length };
   },
 };
 function L_inc(k) { Game.s.life.stats[k] = (Game.s.life.stats[k] || 0) + 1; if (Game.s.life.year[k] !== undefined) Game.s.life.year[k]++; }

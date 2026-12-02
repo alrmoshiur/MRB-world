@@ -4,6 +4,18 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.5: a smoother game, and businesses bought and sold freely
+- **Fixed: the game froze for a second now and then.** With thousands of citizens, each new month (every 30 s) was worked out in one go and stopped the screen for up to 1.5 s on a phone.
+  - The month is now split into small pieces (shopping and the market, businesses, classes, permits, land investors, homes, business deals), each run between two frames.
+  - The town's happiness and summary, asked for thousands of times a month, are worked out once and reused; "does the town have a school?" no longer looks through every building for every citizen; the people on screen are chosen without searching the whole town for every building.
+  - In a test with 2,800 citizens on a 4× slower CPU, the longest pause went from 1,546 ms to about 300 ms.
+- **Businesses and factories change hands freely, without a permit:**
+  - Citizens with savings make offers for businesses that are not even for sale, 15–55% above their value. The owner decides: older owners, owners who lose money or need cash, and owners of several businesses sell more readily.
+  - Only the stamp duty goes to the treasury; the land under the business goes with it.
+- **A business bought from another family takes the buyer's name:** first part of the buyer's first name + family name + business. A Khan bakery bought by Rahim Bhuiyan becomes **Rah Bhuiyan Bakery**, and counts for the Bhuiyan family in the 🏆 Families race.
+  - The business panel shows a **🤝 Changed hands** list: every earlier name, who sold it, when and for how much.
+- **The state can sell its own businesses and factories to a citizen:** the state panel has **🏷️ Sell to a citizen**, showing who would buy it, for how much and under what name. The money goes to the treasury (*State businesses sold to citizens*).
+
 ## What's new in 10.4.1: towns open again, and saves are safe
 - **Fixed: the game stuck on "Opening town database…".** A town in which the state ran one of the newer factories (a jute mill, tea factory, shoe factory … that went to the state from a childless owner, or that the state bought or built) crashed while being read, because the old order board looked up classic farm-game recipes for it. That lookup now skips them, the old order board and quests can no longer stop a town from opening, and tapping such a factory opens its state panel.
 - **A saved town is never replaced:**
