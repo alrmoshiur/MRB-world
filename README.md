@@ -2,7 +2,17 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v10.4.0.apk`](dist/MRB-World-v10.4.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.4.1: towns open again, and saves are safe
+- **Fixed: the game stuck on "Opening town database…".** A town in which the state ran one of the newer factories (a jute mill, tea factory, shoe factory … that went to the state from a childless owner, or that the state bought or built) crashed while being read, because the old order board looked up classic farm-game recipes for it. That lookup now skips them, the old order board and quests can no longer stop a town from opening, and tapping such a factory opens its state panel.
+- **A saved town is never replaced:**
+  - If a saved town really cannot be read, the title screen now says why, keeps the save untouched with a backup copy, and does not start a new town over it.
+  - Any other error while starting is shown on the title screen instead of hanging.
+- **Fixed: citizens could be lost when the app was closed during a save.** Since 10.1 a full save first cleared the stored citizens and then wrote them in batches, so closing the app half-way lost the rest.
+  - Saves now overwrite without clearing, and records of people no longer in the town are removed only at the end.
+  - A full save now waits for a running save instead of being skipped.
+  - In a test, closing the app in the middle of a save kept all 1,279 citizens.
 
 ## What's new in 10.4: the race between family lines
 - **🏆 Families tab in the Registry:** every family name is a line, ranked by the total wealth of all its living members (net worth: cash, land, homes, businesses, vehicles, bonds, minus loans).

@@ -120,10 +120,16 @@ const Game = {
       this.migrate();
       this.dirtyGrid = true;
       this.rebuildGrid();
-      while (s.orders.length < this.orderSlots()) s.orders.push(this.makeOrder());
-      this.fillQuests();
+      // the old order board and quests are no longer used: they must never stop a town from opening
+      try { s.orders = s.orders || []; while (s.orders.length < this.orderSlots()) s.orders.push(this.makeOrder()); this.fillQuests(); } catch (e) { console.warn('orders/quests skipped', e); }
       return true;
-    } catch (e) { console.error('load failed', e); return false; }
+    } catch (e) {
+      console.error('load failed', e);
+      // keep the town safe: never start over on top of it
+      this.loadError = (e && e.message) || String(e);
+      try { localStorage.setItem('mrbworld.save.backup', data); } catch (e2) { /* ignore */ }
+      return false;
+    }
   },
 
   reset() {
@@ -576,7 +582,7 @@ const Game = {
     for (const c in CROPS) if (CROPS[c].level <= lv) set.add(c);
     for (const b of this.s.buildings) {
       const d = BUILDINGS[b.type];
-      if (d.cat === 'factory') for (const r of RECIPES[b.type]) if (r.level <= lv && ['good', 'animal', 'crop'].includes(ITEMS[r.out].kind)) set.add(r.out);
+      if (d.cat === 'factory') for (const r of (RECIPES[b.type] || [])) if (r.level <= lv && ['good', 'animal', 'crop'].includes(ITEMS[r.out].kind)) set.add(r.out);
       if (d.animal) set.add(ANIMALS[d.animal].product);
     }
     return [...set];

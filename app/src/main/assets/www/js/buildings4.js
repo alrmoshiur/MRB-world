@@ -135,3 +135,15 @@ Object.assign(Sprites.art, {
   dental(ctx, w, h) { this.art._shop.call(this, ctx, w, h, { wall: '#ffffff', roofCol: '#00a8b5', emoji: '🦷', board: '#e6fbfc', height: 36, door: '#00727b' }); },
   travelagency(ctx, w, h) { this.art._shop.call(this, ctx, w, h, { wall: '#e0f7fa', roofCol: '#0097a7', awning: ['#ffffff', '#00bcd4'], emoji: '✈️', board: '#f0fdff' }); },
 });
+
+/* the old farm-game factory screen only knows its classic recipes: the newer factories
+   (citizen-built, or run by the state) open the business / state panel instead */
+(function guardFactories() {
+  const base = UI.openFactory;
+  UI.openFactory = function (b) {
+    if (!b || !RECIPES[b.type] || !RECIPES[b.type].length) return this.openBuilding(b);
+    return base.call(this, b);
+  };
+  const baseCollect = Game.collectFactory;
+  Game.collectFactory = function (b) { if (!RECIPES[b.type]) return; return baseCollect.call(this, b); };
+})();

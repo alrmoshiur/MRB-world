@@ -4,7 +4,16 @@
 const MRB = {
   started: false, booted: false, founded: false,
 
+  /** never hang on the title screen: any error is shown, and a saved town is never replaced */
   async boot() {
+    try { await this.boot2(); }
+    catch (e) {
+      console.error('boot failed', e);
+      const note = document.getElementById('title-note');
+      if (note) note.innerHTML = `⚠️ The town could not be opened: ${String((e && e.message) || e).replace(/[<>&]/g, '')}<br><small>Your saved town is kept. Please send this message to the developer.</small>`;
+    }
+  },
+  async boot2() {
     const canvas = document.getElementById('game');
     const note = document.getElementById('title-note');
     const playBtn = document.getElementById('btn-play');
@@ -12,6 +21,11 @@ const MRB = {
     note.textContent = 'Opening town database…';
 
     const isNew = !Game.load();
+    if (isNew && Game.loadError) {
+      // there is a saved town but it could not be read: stop here instead of starting a new one over it
+      Game.save = () => {};
+      throw new Error(`saved town unreadable (${Game.loadError})`);
+    }
     if (isNew) Game.newState();
 
     // citizens live in the local database (IndexedDB)

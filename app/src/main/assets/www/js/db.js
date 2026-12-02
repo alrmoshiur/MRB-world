@@ -60,34 +60,50 @@ const DB = {
   },
 
   /** Write changed citizens (or everyone when full=true). */
+  /** save the citizens. A save already running is never skipped silently: a full save waits for it.
+      Nothing is cleared first, so an app closed half-way keeps every citizen (old or new record). */
   async saveLife(full) {
-    if (!Life.ready || this.saving) return;
+    if (!Life.ready) return;
+    // a save is running: a full save waits for it and then runs (and is awaited) itself
+    while (this.saving) { if (!full) return this.savingP; try { await this.savingP; } catch (e) { /* ignore */ } }
     this.saving = true;
+    this.savingP = this.saveLife2(full).finally(() => { this.saving = false; });
+    await this.savingP;
+  },
+  async saveLife2(full) {
     const town = Game.s.life.townKey;
+    const ids = full ? [...Life.people.keys()] : [...Life.dirty];
+    Life.dirty.clear();
     try {
       if (this.mode === 'idb') {
-        const ids = full ? [...Life.people.keys()] : [...Life.dirty];
-        Life.dirty.clear();
         const done = t => new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
         // citizens are written in batches with a breather in between, so the game keeps moving
-        if (full) { const c = this.tx(['citizens'], 'readwrite'); c.objectStore('citizens').clear(); await done(c); }
         for (let i = 0; i < ids.length; i += 250) {
           const c = this.tx(['citizens'], 'readwrite'), st = c.objectStore('citizens');
           for (const id of ids.slice(i, i + 250)) { const p = Life.people.get(id); if (p) st.put(p); }
           await done(c);
           if (i + 250 < ids.length) await new Promise(r => setTimeout(r, 10));
         }
+        // only once everyone is written: drop records of people who are no longer in this town
+        if (full) {
+          const c = this.tx(['citizens'], 'readwrite'), st = c.objectStore('citizens');
+          const req = st.getAllKeys();
+          req.onsuccess = () => { for (const k of req.result) if (!Life.people.has(k)) st.delete(k); };
+          await done(c);
+        }
         const t = this.tx(['kv'], 'readwrite');
         const kv = t.objectStore('kv');
         kv.put({ k: 'lifeMeta', townKey: town, saved: Date.now(), count: Life.people.size });
         kv.put({ k: 'news', v: Life.news.slice(0, 400) });
         kv.put({ k: 'ledger', v: Life.ledger.slice(0, 600) });
-        await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+        await done(t);
       } else {
-        Life.dirty.clear();
         localStorage.setItem('mrbworld.life', JSON.stringify({ townKey: town, people: [...Life.people.values()], news: Life.news.slice(0, 200), ledger: Life.ledger.slice(0, 200) }));
       }
-    } catch (e) { console.error('saveLife', e); } finally { this.saving = false; }
+    } catch (e) {
+      console.error('saveLife', e);
+      for (const id of ids) Life.dirty.add(id);      // try again next time
+    }
   },
 
   async wipe() {
