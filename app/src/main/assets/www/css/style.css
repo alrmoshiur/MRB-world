@@ -600,3 +600,10 @@ input.text:focus { border-color: var(--gold); }
   border-radius: 12px; background: rgba(255, 244, 214, .9); border: 1.5px solid #f0d9a8; color: #5a3d1e; }
 .owner-line .sep { opacity: .45; }
 .owner-line .chip { margin: 0; }
+
+/* catching up on the months you were away, in the background */
+.away-badge {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(64px + var(--sat, 0px)); z-index: 60;
+  padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; pointer-events: none;
+  background: rgba(40, 60, 90, .82); box-shadow: 0 2px 8px rgba(0,0,0,.25); max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis;
+}

@@ -2,7 +2,12 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.8.0.apk`](dist/MRB-World-v9.8.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v9.9.0.apk`](dist/MRB-World-v9.9.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 9.9: no more waiting when you come back
+- **The town opens at once:** the months that passed while the app was closed used to be simulated behind a *Simulating town life…* loading screen; after a day away that was up to 240 years of town life. Now *Tap to Play* is ready in under a second. The missed months run in the background, a little every frame, while you play. A small badge at the top shows the progress, and at the end a note says what happened: *While you were away: 10 years of town life (2065 → 2075) · +34 people · +21 buildings*.
+- **You choose how much life goes on while you are away:** Settings › *While you are away, life goes on for up to* ⏸️ Pause, 2 years, **10 years** (default) or 30 years.
+- Coming back to the app after it was in the background also catches up in the background, instead of running many months in a single frame.
 
 ## What's new in 9.8: connected streets and the right building in the right place
 - **New land joins the town's streets:** when a forest is bought, by a citizen developer or by the government, its streets are planned to line up with the town:
