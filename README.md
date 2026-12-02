@@ -2,7 +2,16 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v10.1.0.apk`](dist/MRB-World-v10.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.2.0.apk`](dist/MRB-World-v10.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.2: 10 children per family, childless estates go to the state
+- **About 10 children for every couple:** each woman wishes for 7–14 children (about 10.6), conception is more likely, and a crowded home only slows it down a little. In a 100-year test mothers had 10.0–10.2 children on average. Existing towns get the new wishes automatically. Because the town grows very fast, it reaches its 4,000-citizen limit in about 100 game years; births stop near the limit.
+- **No children, no heirs:** when someone dies without living children or grandchildren, everything goes to the state, even if a husband or wife is still alive:
+  - money goes to the treasury, booked as *Estates without heirs*;
+  - their land becomes government land;
+  - their homes become state rental homes, and whoever lives there may stay and pay rent;
+  - their businesses become state enterprises and keep their staff.
+- People with children or grandchildren are inherited as before: the spouse keeps the home and 1/8, and the descendants share the rest.
 
 ## What's new in 10.1: smooth big towns, growing towns, working supply chains, server history
 - **Much less lag in big towns:**

@@ -458,13 +458,14 @@ const Life = {
       if (w.kids.length >= w.wantKids || m - w.lastBirth < 10) continue;
       const h = this.get(w.spouse);
       if (!this.alive(h)) continue;
-      let houseF = 0.15;
+      // every couple has about 10 children: a crowded home only slows it down a little
+      let houseF = 0.7;
       if (w.home) {
         const b = this.bmap.get(w.home);
         const occ = this.residentsOf(b).length, c = b ? this.capacity(b) : 0;
-        houseF = occ < c ? 1 : occ <= c * 1.5 ? 0.6 : 0.25;
+        houseF = occ < c ? 1 : occ <= c * 1.5 ? 0.9 : 0.75;
       }
-      if (R.rnd() < 0.16 * houseF * happyF * cap) { w.due = m + 9; w.pregBy = h.id; this.addEv(w, 'Expecting a baby 🤰'); }
+      if (R.rnd() < 0.32 * houseF * Math.max(0.85, happyF) * cap) { w.due = m + 9; w.pregBy = h.id; this.addEv(w, 'Expecting a baby 🤰'); }
     }
   },
 

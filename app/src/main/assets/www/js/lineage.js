@@ -1,6 +1,9 @@
 /* MRB World — families and family lines.
-   • Couples have about 8 children on average (each woman wishes for 2–14,
-     around 8), when there is room at home and the town is happy.
+   • Every couple has about 10 children (each woman wishes for 7–14, around
+     10); a crowded home only slows it down a little.
+   • People who die without children or grandchildren leave everything to the
+     state: money to the treasury, land as government land, homes as state
+     rental homes and businesses as state enterprises.
    • About 2% of young people start a family line of their own: at 18 they take
      a new family name (Chowdhury, Patwary, Mirza, Talukdar …), and their
      children carry it on. The Registry's Census lists every family line,
@@ -14,7 +17,7 @@ const LINE_SHARE = 0.02;
 
 Object.assign(Life, {
   /** how many children a woman wishes for: about 8 on average */
-  wishKids() { return Math.round(R.clamp(R.gauss(8, 2), 2, 14)); },
+  wishKids() { return Math.round(R.clamp(R.gauss(10.6, 1.3), 7, 14)); },
   lines() { return this.L.lines || (this.L.lines = []); },
   /** young adults who start a new family line */
   newLines() {
@@ -48,8 +51,8 @@ Object.assign(Life, {
   Life.buildIndex = function () {
     const r = baseIndex.apply(this, arguments);
     const L = this.L;
-    if (L && !L.kidsV2 && this.people && this.people.size) {
-      L.kidsV2 = true;
+    if (L && !L.kidsV3 && this.people && this.people.size) {
+      L.kidsV2 = L.kidsV3 = true;
       for (const p of this.people.values()) if (p.g === 'f' && p.dead == null) p.wantKids = Math.max(p.kids.length, this.wishKids());
     }
     return r;
@@ -74,5 +77,39 @@ Object.assign(Life, {
       return `<div class="news"><span class="ni">${f ? '🌱' : '🌳'}</span><div><div><b>${esc(ln)}</b> · ${n} living</div>${f ? `<div class="muted" style="font-size:12px">New line founded in ${Life.dateStr(f.m)} by ${fp ? esc(fp.fn) : 'a'} ${esc(f.from)}${fp ? ` ${this.chipP(fp.id)}` : ''}</div>` : ''}</div></div>`;
     }).join('');
     return h;
+  };
+})();
+
+/* ---------- no children: the estate goes to the state ---------- */
+(function wireChildlessEstates() {
+  const baseSettle = Life.settleEstate;
+  Life.settleEstate = function (p) {
+    if (this.descendants(p).length) return baseSettle.call(this, p);
+    // debts are paid first
+    if (p.loan > 0) {
+      const pay = Math.min(Math.max(0, p.bal), p.loan);
+      p.bal -= pay; Gov.collect('repaid', pay, 'From estates');
+      Gov.g.loansOut = Math.max(0, (Gov.g.loansOut || 0) - p.loan);
+      p.loan = 0; p.loanPay = 0;
+    }
+    const a = Land.arr(), sale = Land.sale(), price = this.landPrice();
+    const money = Math.max(0, p.bal);
+    let total = money, nb = 0, nt = 0;
+    if (money > 0) { Gov.collect('estate', money, 'Estates without children'); this.addLedger('estate', p.id, 'town', money, `Estate of ${this.name(p)} (no children) → treasury`); }
+    for (const b of Game.s.buildings.filter(x => x.owner === p.id)) {
+      const d = BUILDINGS[b.type];
+      total += (b.ent ? b.ent.value : b.value) || d.cost * 3; nb++;
+      // homes become state rental homes (whoever lives there may stay and pay rent); businesses become state enterprises
+      delete b.owner; delete b.priv; delete b.ent; delete b.lvl; delete b.rental; b.forSale = 0;
+      for (let y = b.gy; y < b.gy + d.h; y++) for (let x = b.gx; x < b.gx + d.w; x++) { const i = y * MAP + x; a[i] = GOV_LAND; delete sale[i]; }
+    }
+    for (let i = 0; i < a.length; i++) if (a[i] === p.id) { a[i] = GOV_LAND; delete sale[i]; total += price; nt++; }
+    if (Game.s.lease) for (const k in Game.s.lease) if (Game.s.lease[k] === p.id) delete Game.s.lease[k];
+    p.bal = 0; p.invTiles = 0; p.invPaid = 0; p.car = null;
+    Land.ver++;
+    if (total > 1) {
+      Gov.log('🏛️', `Estate of ${this.name(p)} (no children) taken by the state${nb ? `: ${nb} building${nb > 1 ? 's' : ''}` : ''}${nt ? `, ${nt} tiles of land` : ''}`, money, 'in');
+      this.addNews('estate', `${this.name(p)} died without children. The estate (${tk(total)}) went to the state treasury. 🏛️`, [p.id]);
+    }
   };
 })();
