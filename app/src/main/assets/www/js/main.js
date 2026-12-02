@@ -50,14 +50,13 @@ const MRB = {
     Audio2.musicOn = Game.s.settings.music;
 
     // simulate the town life that happened while the app was closed
+    // (the missed months run in the background: the town opens at once)
     const pending = Life.pendingMonths();
-    if (pending > 1) {
-      note.textContent = `Catching up on ${pending} months of town life…`;
-      await Life.catchUp((d, t) => { note.textContent = `Simulating town life… ${Math.round(d / t * 100)}% (${Life.dateStr(Life.month())})`; });
-    }
+    if (pending > 1) await Life.catchUp();
     Life.buildIndex();
     Render.syncCitizens();
-    await DB.saveLife(true);
+    // a full save of the citizens, without making the title screen wait for it
+    setTimeout(() => DB.saveLife(true), 4000);
 
     const th = Game.s.buildings.find(b => b.type === 'barn');
     if (th) Render.centerOn(th.gx + 4, th.gy + 5, false);

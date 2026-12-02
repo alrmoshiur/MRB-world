@@ -12,10 +12,14 @@ const Perf = {
   queue: [],
   defer(fn) { this.queue.push(fn); },
   drain() {
-    const job = this.queue.shift();
-    if (!job) { this.busy = false; return; }
-    this.inJob = true;
-    try { job(); } catch (e) { console.error(e); } finally { this.inJob = false; }
+    // small pieces run together up to ~14 ms, then the screen gets its turn
+    const t0 = performance.now();
+    do {
+      const job = this.queue.shift();
+      if (!job) { this.busy = false; return; }
+      this.inJob = true;
+      try { job(); } catch (e) { console.error(e); } finally { this.inJob = false; }
+    } while (this.queue.length && performance.now() - t0 < (typeof Away !== 'undefined' && Away.running ? 32 : 14));
     setTimeout(() => this.drain(), 0);
   },
   /** while playing, this part of the month runs as its own small piece */

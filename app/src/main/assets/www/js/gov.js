@@ -431,13 +431,14 @@ Object.assign(Life, {
     for (const p of selfs) if (!p.job) p.job = 'self';
     // workers switch to a clearly better-paid job now and then
     if (this.month() % 6 === 0) {
-      const slots = this.jobSlots().map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length })).filter(s => s.free > 0);
+      const all = this.jobSlots(), byKey = new Map(all.map(s => [s.key, s]));
+      const slots = all.map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length })).filter(s => s.free > 0);
       for (const p of this.living) {
         if (!p.job || p.job === 'self' || R.rnd() > 0.15 * Life.moneyNeed(p) * 1.4) continue;
         const b = this.bmap.get(p.job);
         if (b && b.priv && b.owner === p.id) continue;
         const cur = this.wageFor(p);
-        const curSlot = this.jobSlots().find(s => s.key === p.job);
+        const curSlot = byKey.get(p.job);
         const curPrio = curSlot && curSlot.prio != null ? curSlot.prio : cur;
         const better = slots.filter(s => s.free > 0 && JOBS[s.type][3] <= p.edu && this.wageOf(s.type, p.edu) > cur * ((p.cls ?? 1) <= 1 ? 1.1 : 1.2) && (s.prio == null || s.prio > curPrio * 1.1)).sort((a, c) => (c.prio || JOBS[c.type][2]) - (a.prio || JOBS[a.type][2]))[0];
         if (!better) continue;

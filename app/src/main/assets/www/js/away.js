@@ -29,7 +29,9 @@ const Away = {
     if (!this.running) { this.running = true; setTimeout(() => this.loop(), 0); }
   },
   loop() {
-    if (this.backlog <= 0) { this.running = false; return; }
+    if (this.backlog <= 0) { if (this.running) this.finish(); return; }
+    // while you play, each missed month runs in small pieces like a live month, so the town never freezes
+    if (MRB.started && typeof Perf !== 'undefined') return this.liveMonth();
     // a bigger slice on the title screen, a small one while you play so the town stays smooth
     const budget = MRB.started ? 10 : 45;
     const t0 = performance.now();
@@ -43,6 +45,19 @@ const Away = {
     if (this.backlog > 0) setTimeout(() => this.loop(), MRB.started ? 40 : 0);
     else this.finish();
   },
+  liveMonth() {
+    if (Perf.busy) { setTimeout(() => this.loop(), 60); return; }
+    if (!this.hushed) { this.hushed = true; this.quiet0 = !!Life.quiet; Life.quiet = true; }
+    Perf.busy = true;
+    Perf.live = true;
+    try { Life.step(); } catch (e) { console.error(e); this.backlog = 1; } finally { Perf.live = false; }
+    this.backlog--;
+    Perf.defer(() => Life.buildIndex());
+    Perf.drain();
+    this.badge();
+    const next = () => { if (Perf.busy) { setTimeout(next, 8); return; } if (this.backlog > 0) this.loop(); else this.finish(); };
+    setTimeout(next, 8);
+  },
   badge() {
     let el = document.getElementById('away-badge');
     if (this.backlog <= 0) { if (el) el.remove(); return; }
@@ -50,24 +65,38 @@ const Away = {
       el = document.createElement('div');
       el.id = 'away-badge';
       el.className = 'away-badge';
+      el.innerHTML = '<span class="ab-t"></span><button class="ab-skip" type="button">Skip ⏭️</button>';
+      el.querySelector('.ab-skip').addEventListener('click', e => { e.stopPropagation(); Away.skip(); });
       document.body.appendChild(el);
     }
+    el.style.display = MRB.started ? '' : 'none';      // on the title screen the note under the Play button shows it
     const done = this.total - this.backlog;
-    el.innerHTML = `⏩ Catching up on life while you were away · ${Math.round(done / this.total * 100)}% · ${esc(Life.dateStr(Life.month()))}`;
+    el.querySelector('.ab-t').textContent = `⏩ Catching up on life while you were away · ${Math.round(done / this.total * 100)}% · ${Life.dateStr(Life.month())}`;
     // the title screen shows it too
     const note = document.getElementById('title-note');
     if (note && !MRB.started && MRB.booted) note.textContent = `Your town is catching up in the background (${Math.round(done / this.total * 100)}%). You can play now!`;
   },
+  /** stop catching up: the town simply goes on from today */
+  skip() {
+    if (this.backlog <= 0) return;
+    this.skipped = this.backlog;
+    this.backlog = 0;
+    if (typeof Audio2 !== 'undefined') Audio2.play('click');
+    if (!this.running) this.finish();
+  },
   finish() {
     this.running = false;
+    if (this.hushed) { Life.quiet = this.quiet0; this.hushed = false; }
     this.badge();
     Life.buildIndex();
     if (Render.syncCitizens) Render.syncCitizens();
     Game.save(); DB.saveLife(true);
     UI.updateHUD();
     const pop = Life.livingCount - (this.pop0 || 0), nb = Game.s.buildings.filter(b => b.type !== 'road' && b.type !== 'path').length - (this.b0 || 0);
-    const years = this.total >= 24 ? `${Math.round(this.total / 12)} years` : `${this.total} months`;
-    UI.toast(`While you were away: ${years} of town life (${Life.dateStr(this.from)} → ${Life.dateStr(Life.month())}) · ${pop >= 0 ? '+' : ''}${pop} people · ${nb >= 0 ? '+' : ''}${nb} buildings`, '⏩');
+    const ran = this.total - (this.skipped || 0);
+    const years = ran >= 24 ? `${Math.round(ran / 12)} years` : `${ran} months`;
+    if (this.skipped) { const sk = this.skipped; this.skipped = 0; UI.toast(`Catch-up skipped: ${years} of town life ran, ${sk} months were left out. Life goes on from today.`, '⏭️'); }
+    else UI.toast(`While you were away: ${years} of town life (${Life.dateStr(this.from)} → ${Life.dateStr(Life.month())}) · ${pop >= 0 ? '+' : ''}${pop} people · ${nb >= 0 ? '+' : ''}${nb} buildings`, '⏩');
     const note = document.getElementById('title-note');
     if (note && !MRB.started) note.textContent = `Welcome back to ${Game.s.town || 'your town'}! · ${Life.livingCount} citizens · ${Life.dateStr(Life.month())}`;
     this.total = 0;
@@ -81,6 +110,18 @@ window.Away = Away;
   // coming back to the app after a while: same thing, instead of many months in one frame
   const baseResume = MRB.onResume;
   MRB.onResume = function () { baseResume.call(this); if (Life.ready && Life.pendingMonths() > 4) Away.begin(); };
+  // while the missed months run during play, the town is drawn ~22 times a second instead of 60,
+  // so the catch-up gets most of the phone's time and finishes sooner
+  const baseFrame = Render.frame;
+  let lastDraw = 0;
+  Render.frame = function (ts) {
+    if (Away.running && Away.backlog > 0 && MRB.started) {
+      if (ts - lastDraw < 44) return;
+      this.qTimer = 0;          // slower drawing on purpose: don't lower the picture quality for it
+    }
+    lastDraw = ts;
+    return baseFrame.call(this, ts);
+  };
   // the live clock never runs more than a few months in one frame
   const baseUpdate = Life.update;
   Life.update = function () { if (this.ready && this.pendingMonths() > 6) Away.begin(); return baseUpdate.call(this); };

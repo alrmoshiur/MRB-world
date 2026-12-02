@@ -4,6 +4,13 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.5.1: no more waiting for the catch-up
+- **Fixed: the title screen waited for the whole catch-up.** "Tap to Play" stayed grey while the months you were away were simulated, because the game first saved every citizen again and that save had to share the phone with the catch-up. Now the town opens at once (under a second in a test with 1,600 citizens), the save runs a few seconds later, and the note says *You can play now!*
+- **The catch-up runs smoothly while you play:** each missed month is split into small pieces like a live month, the town is drawn a little less often while catching up (so it finishes about twice as fast), and the pieces are bundled so less time is lost in between.
+- **⏭️ Skip:** the catch-up badge has a Skip button. Tap it and the town simply goes on from today, without the remaining months.
+- **Fixed: a pause every 6 months.** When workers looked for better-paid jobs, the list of every job in town was rebuilt once per worker (up to a second on a slow phone); it is now made once.
+- Settings › *While you are away* still chooses how much life goes on while the app is closed: pause, 2, 10 or 30 years.
+
 ## What's new in 10.5: a smoother game, and businesses bought and sold freely
 - **Fixed: the game froze for a second now and then.** With thousands of citizens, each new month (every 30 s) was worked out in one go and stopped the screen for up to 1.5 s on a phone.
   - The month is now split into small pieces (shopping and the market, businesses, classes, permits, land investors, homes, business deals), each run between two frames.

@@ -10,8 +10,8 @@ android {
         applicationId 'com.mrb.world'
         minSdk 24
         targetSdk 35
-        versionCode 32
-        versionName '10.5.0'
+        versionCode 33
+        versionName '10.5.1'
     }
 
     signingConfigs {
