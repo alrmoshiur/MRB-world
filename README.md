@@ -2,7 +2,15 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v9.9.0.apk`](dist/MRB-World-v9.9.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.0.0.apk`](dist/MRB-World-v10.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.0: 8 children per family, new family lines, 10 more businesses
+- **About 8 children per couple:** each woman now wishes for 2–14 children, about 8 on average (it was 10–15, and mothers had about 10.5). In a 100-year test mothers had 8.3 children on average. Existing towns get the new wishes automatically.
+- **New family lines:** about 2% of young people start a family line of their own at 18. They take a new family name, such as Chowdhury, Patwary, Mirza, Talukdar, Sardar or Bepari, and their children carry it on. The Registry's **Census** tab lists every family line with its living members and who founded it.
+- **10 more businesses:**
+  - factories: Tea Factory, Shoe Factory;
+  - shops and services: Beauty Salon & Barber, Hardware Store, Kindergarten, Mobile Phone Shop, Filling Station, Courier & Delivery, Dental Clinic, Travel Agency.
+- **New goods in the market:** tea, shoes, salon care, deliveries and fuel.
 
 ## What's new in 9.9: no more waiting when you come back
 - **The town opens at once:** the months that passed while the app was closed used to be simulated behind a *Simulating town life…* loading screen; after a day away that was up to 240 years of town life. Now *Tap to Play* is ready in under a second. The missed months run in the background, a little every frame, while you play. A small badge at the top shows the progress, and at the end a note says what happened: *While you were away: 10 years of town life (2065 → 2075) · +34 people · +21 buildings*.

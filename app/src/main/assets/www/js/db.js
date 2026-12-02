@@ -422,7 +422,7 @@ const Cloud = {
       father: r.father || null, mother: r.mother || null, spouse: r.spouse || null, widow: sim.widow || null, kids: children,
       home: null, job: sim.job || null, edu: sim.edu ?? Math.max(0, EDU_NAMES.indexOf(r.education)), sy: sim.sy || 0, uy: sim.uy || 0,
       bal: r.balance || 0, earned: r.earned || 0, tax: r.taxPaid || 0, inc: r.incomeLastYear || 0, incY: 0,
-      wantKids: sim.wantKids || 12, due: sim.due ?? null, pregBy: sim.pregBy || null, lastBirth: sim.lastBirth ?? -99, marryAge: sim.marryAge || 240,
+      wantKids: sim.wantKids || 8, due: sim.due ?? null, pregBy: sim.pregBy || null, lastBirth: sim.lastBirth ?? -99, marryAge: sim.marryAge || 240,
       look: sim.look || [id % 5, id % 5, id % 8], acct: r.account, ev, married: sim.married ?? null, mv: sim.mv ?? null,
       tr: sim.tr || null, car: sim.car || null, cls: sim.cls ?? null, rej: sim.rej || null, spent: sim.spent || 0,
       homeName: r.home, simHome: sim.home || null,
