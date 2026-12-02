@@ -2,7 +2,25 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v10.2.0.apk`](dist/MRB-World-v10.2.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.3.0.apk`](dist/MRB-World-v10.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.3: rich and poor counted properly, and money shapes work
+- **Net worth, counted properly:**
+  - cash, government bonds and bank loans (subtracted);
+  - every tile of land at its location's market price, including the land under one's own buildings;
+  - homes at what they would cost to build today, less wear;
+  - businesses at their value, and a vehicle.
+- **Classes by household standing:**
+  - the couple's net worth plus four years of their income, shared over the family (children count less than adults);
+  - measured in *simple family homes with land*, so a richer town really has more middle-class and rich families, and a big family with the same money is less well-off;
+  - poor below 0.45, working class below 1.4, middle class below 4, upper middle below 12, rich from 12;
+  - a family that can't buy enough food is counted as poor, so welfare reaches it.
+  - The profile explains each citizen's class; the Registry's Wealth list uses the same full count.
+- **Money shapes work:**
+  - the poor look for work every month, take any job, switch for 10% more pay and keep working up to age 72;
+  - the well-off are choosy, don't take poorly paid jobs, invest instead and retire earlier (at 60 for the rich);
+  - parents of many children look hardest for better pay.
+- **Life goals:** having children comes first, then earning more for the family. Citizens' wishes now say so, e.g. *Wants more children (4 of 10)* or *Looking for better pay for 6 children*.
 
 ## What's new in 10.2: 10 children per family, childless estates go to the state
 - **About 10 children for every couple:** each woman wishes for 7–14 children (about 10.6), conception is more likely, and a crowded home only slows it down a little. In a 100-year test mothers had 10.0–10.2 children on average. Existing towns get the new wishes automatically. Because the town grows very fast, it reaches its 4,000-citizen limit in about 100 game years; births stop near the limit.

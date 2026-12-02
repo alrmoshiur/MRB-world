@@ -296,8 +296,8 @@ const Life = {
         p.edu = 2; this.addEv(p, 'Graduated from university 🎓');
         this.addNews('grad', `${this.name(p)} graduated from the University!`, [p.id]);
       }
-      if (a === LIFE.RETIRE * 12 && p.job) {
-        this.addEv(p, `Retired from work as ${this.jobTitle(p)}`);
+      if (p.job && a >= this.retireAgeM(p) && !(p.job !== 'farm' && p.job !== 'self' && this.bmap.get(p.job) && this.bmap.get(p.job).owner === p.id)) {
+        this.addEv(p, `Retired from work as ${this.jobTitle(p)}${(p.cls ?? 1) <= 1 && a > LIFE.RETIRE * 12 ? ' (kept working longer to make ends meet)' : ''}`);
         p.job = null;
       }
     }
@@ -326,15 +326,26 @@ const Life = {
   wageOf(type, edu) { const j = JOBS[type]; return j ? j[2] * (1 + 0.2 * Math.max(0, edu - j[3])) : 0; },
   jobType(p) { if (!p.job) return null; if (p.job !== 'farm' && p.job !== 'self' && !this.bmap.has(p.job) && !Game.s.buildings.some(x => x.id === p.job)) return null; if (p.job === 'farm') return 'field'; if (p.job === 'self') return 'self'; const b = this.bmap.get(p.job) || Game.s.buildings.find(x => x.id === p.job); return b ? b.type : null; },
   jobTitle(p) { const t = this.jobType(p); return t && JOBS[t] ? JOBS[t][1] : null; },
+  /** the poor keep working longer, the well-off retire earlier */
+  retireAgeM(p) { return (typeof RETIRE_AGE !== 'undefined' ? RETIRE_AGE[p.cls ?? 2] : LIFE.RETIRE) * 12; },
+  /** how badly someone needs (more) pay: low class and many children push hardest (0.25 … 1.6) */
+  moneyNeed(p) {
+    const kids = p.kids.filter(id => { const k = this.get(id); return this.alive(k) && this.ageM(k) < 216; }).length;
+    return [1.25, 1.0, 0.75, 0.45, 0.25][p.cls ?? 2] * (1 + Math.min(kids, 8) * 0.06);
+  },
   jobs() {
-    const seekers = this.living.filter(p => !p.job && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
+    const seekers = this.living.filter(p => !p.job && this.ageM(p) >= 216 && this.ageM(p) < this.retireAgeM(p) && !this.isStudent(p));
     if (!seekers.length) return;
     const slots = this.jobSlots().map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length, wage: s.prio != null ? s.prio : JOBS[s.type][2], edu: JOBS[s.type][3] })).filter(s => s.free > 0);
     if (!slots.length) return;
     seekers.sort((a, b) => b.edu - a.edu);
+    const wages = slots.map(s => s.wage).sort((a, b) => a - b), median = wages[Math.floor(wages.length / 2)] || 0;
     for (const p of seekers) {
-      if (R.rnd() > 0.6) continue;
-      const ok = slots.filter(s => s.free > 0 && s.edu <= p.edu).sort((a, b) => b.wage - a.wage);
+      // the poor look every month; the rich rarely want a wage job at all
+      if (R.rnd() > Math.min(0.97, 0.6 * this.moneyNeed(p))) continue;
+      // the well-off don't take poorly paid work
+      const minWage = (p.cls ?? 1) >= 3 ? median * 1.15 : 0;
+      const ok = slots.filter(s => s.free > 0 && s.edu <= p.edu && s.wage >= minWage).sort((a, b) => b.wage - a.wage);
       if (!ok.length) continue;
       const s = R.rnd() < 0.8 ? ok[0] : R.pick(ok);
       p.job = s.key; s.free--;

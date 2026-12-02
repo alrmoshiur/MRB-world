@@ -631,7 +631,7 @@ Object.assign(Life, {
   informal() {
     const m = this.month();
     const mk = Market.m;
-    const adults = this.living.filter(p => (p.job === 'self' || !p.job) && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
+    const adults = this.living.filter(p => (p.job === 'self' || !p.job) && this.ageM(p) >= 216 && this.ageM(p) < this.retireAgeM(p) && !this.isStudent(p));
     if (!adults.length) return;
     // what each kind of self-employment earned last month
     const inc = {}, cnt = {};

@@ -399,7 +399,7 @@ Object.assign(Life, {
   },
   informal() {
     const m = this.month();
-    const adults = this.living.filter(p => (p.job === 'self' || !p.job) && this.ageM(p) >= 216 && this.ageM(p) < LIFE.RETIRE * 12 && !this.isStudent(p));
+    const adults = this.living.filter(p => (p.job === 'self' || !p.job) && this.ageM(p) >= 216 && this.ageM(p) < this.retireAgeM(p) && !this.isStudent(p));
     if (!adults.length) return;
     // building sites need hands
     const sites = Game.s.buildings.filter(b => b.cons !== undefined && b.type !== 'road' && b.type !== 'path');
@@ -433,13 +433,13 @@ Object.assign(Life, {
     if (this.month() % 6 === 0) {
       const slots = this.jobSlots().map(s => ({ ...s, free: s.n - (this.workers.get(s.key) || []).length })).filter(s => s.free > 0);
       for (const p of this.living) {
-        if (!p.job || p.job === 'self' || R.rnd() > 0.15) continue;
+        if (!p.job || p.job === 'self' || R.rnd() > 0.15 * Life.moneyNeed(p) * 1.4) continue;
         const b = this.bmap.get(p.job);
         if (b && b.priv && b.owner === p.id) continue;
         const cur = this.wageFor(p);
         const curSlot = this.jobSlots().find(s => s.key === p.job);
         const curPrio = curSlot && curSlot.prio != null ? curSlot.prio : cur;
-        const better = slots.filter(s => s.free > 0 && JOBS[s.type][3] <= p.edu && this.wageOf(s.type, p.edu) > cur * 1.2 && (s.prio == null || s.prio > curPrio * 1.1)).sort((a, c) => (c.prio || JOBS[c.type][2]) - (a.prio || JOBS[a.type][2]))[0];
+        const better = slots.filter(s => s.free > 0 && JOBS[s.type][3] <= p.edu && this.wageOf(s.type, p.edu) > cur * ((p.cls ?? 1) <= 1 ? 1.1 : 1.2) && (s.prio == null || s.prio > curPrio * 1.1)).sort((a, c) => (c.prio || JOBS[c.type][2]) - (a.prio || JOBS[a.type][2]))[0];
         if (!better) continue;
         better.free--;
         p.job = better.key;

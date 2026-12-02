@@ -298,6 +298,10 @@ Object.assign(Life, {
     const home = this.bmap.get(p.home);
     if (p.spouse && home && home.owner !== p.id && home.owner !== p.spouse) return { i: '🏡', t: 'Saving to buy a home of their own' };
     if (!p.spouse && a >= 19 && a < 45) return { i: '💍', t: 'Hopes to find a life partner' };
+    // the two big goals: children, and earning more
+    { const w = p.g === 'f' ? p : this.get(p.spouse); if (w && this.alive(w) && w.kids.length < w.wantKids && this.age(w) < 45) return { i: '👶', t: `Wants more children (${w.kids.length} of ${w.wantKids})` }; }
+    if ((p.cls ?? 1) <= 1 && p.kids.length) return { i: '💰', t: 'Working hard to earn more for the children' };
+    if ((p.cls ?? 1) <= 2 && p.job && p.job !== 'self') return { i: '📈', t: 'Looking for a better-paid job' };
     if (this.ownsBusiness(p)) return { i: '📈', t: 'Working to grow the business' };
     if (tr[0] >= 55 && tr[4] >= 40) return { i: '🏭', t: 'Dreams of opening a business' };
     if (!p.car && a >= 20) return { i: '🚗', t: 'Saving up for a car' };
