@@ -2,7 +2,15 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v10.3.0.apk`](dist/MRB-World-v10.3.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.4.0.apk`](dist/MRB-World-v10.4.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.4: the race between family lines
+- **🏆 Families tab in the Registry:** every family name is a line, ranked by the total wealth of all its living members (net worth: cash, land, homes, businesses, vehicles, bonds, minus loans).
+- **Each row shows** members, wealth per member, businesses, land tiles, homes owned and how much the line gained or lost in the last year, with a bar against the leader. 🥇🥈🥉 mark the top three, and 🌱 marks a new line.
+- **Sorting:** by total wealth, wealth per member, members, businesses or land.
+- **Tap a line** to see its rank, totals, adults by class, who founded it (for new lines) and all its members, richest first.
+- **News:** when another line becomes the richest, the town news reports it, e.g. *🏆 The Kabir family is now the richest family line in town, ahead of the Khan family*.
+- **Website:** the overview shows the top 15 family lines (upload the new `server/index.php`).
 
 ## What's new in 10.3: rich and poor counted properly, and money shapes work
 - **Net worth, counted properly:**
