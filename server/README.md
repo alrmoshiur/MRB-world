@@ -29,6 +29,12 @@ Upload the new `api.php`, `index.php` and `schema.sql`. The new table and column
 
 Set `'open_registration' => false` if only you should be able to register games (the app then asks for the admin password).
 
+**Version 5 (app 10.1):** upload `api.php`, `index.php` and `schema.sql` again. The server then:
+- keeps the town's **history**, one row per game month, in the new `mrb_history` table, and the website's overview shows charts of population, treasury, businesses and food;
+- accepts the app's sync uploads **gzip-compressed**, which means much less mobile data and a lighter server.
+
+Until you upload, the app keeps syncing the old way.
+
 ## Tables
 
 | Table | Contents |
@@ -40,6 +46,7 @@ Set `'open_registration' => false` if only you should be able to register games 
 | `mrb_ledger` | Land sales, house sales, construction, inheritances, vehicles, permit fees |
 | `mrb_enterprises` | Citizen-owned businesses: owner, staff, revenue, profit, value |
 | `mrb_permits` | Business permit applications and the Mayor's decisions |
+| `mrb_history` | One row per game month for each town: game date, population, treasury, happiness, businesses, food needs met, employed |
 | `mrb_registrations` | When and from which (hashed) internet address new profiles were created, for the daily limit |
 
 ## Security

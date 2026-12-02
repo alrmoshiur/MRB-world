@@ -50,7 +50,10 @@ const Districts = {
   },
   zones() {
     const z = Game.s.zones || {};
-    if (this._zk !== z || this._zn !== Object.keys(z).length) {
+    // counting the zones is slow: do it at most twice a second
+    const now = Date.now();
+    if (this._zk !== z || now - (this._zt || 0) > 500) {
+      this._zt = now;
       const has = { 1: false, 2: false, 3: false };
       for (const k in z) has[z[k]] = true;
       this._zk = z; this._zn = Object.keys(z).length; this._has = has;

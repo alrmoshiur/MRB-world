@@ -58,44 +58,65 @@ Object.assign(Land, {
   /** a plot one can reach with a short new road: {gx, gy, cost, link, roadCost} */
   findPlotWithAccess(p, type, opts = {}) {
     const d = BUILDINGS[type];
-    const a = this.arr(), sale = this.sale(), fam = this.famIds(p);
-    const am = this.accessMap(null);
-    const reserved = new Set();
-    for (const ap of (Game.s.life && Game.s.life.permits) || []) {
-      if (ap.st !== 'pending') continue;
-      if (ap.tiles) for (const [x, y] of ap.tiles) reserved.add(y * MAP + x);
-      if (ap.gx != null && BUILDINGS[ap.type]) { const ad = BUILDINGS[ap.type]; for (let y = ap.gy; y < ap.gy + (ap.h || ad.h); y++) for (let x = ap.gx; x < ap.gx + (ap.w || ad.w); x++) reserved.add(y * MAP + x); }
-    }
+    if (!d) return null;
+    const list = this.accessCache(d.w, d.h);
+    if (!list.length) return null;
+    const reserved = this.reservedTiles();
     const th = Game.townHall();
     const [cx, cy] = opts.near || [th ? th.gx + 1 : MAP / 2, th ? th.gy + 1 : MAP / 2];
-    const LB = Game.landBox();
-    let best = null;
-    for (let gy = LB.y0; gy <= LB.y1 - d.h; gy++) for (let gx = LB.x0; gx <= LB.x1 - d.w; gx++) {
+    const cands = [];
+    for (const c of list) {
+      if (c.dead) continue;
+      let ok = !c.link.some(([x, y]) => reserved.has(y * MAP + x));
+      for (let y = c.gy; y < c.gy + d.h && ok; y++) for (let x = c.gx; x < c.gx + d.w; x++) { const i = y * MAP + x; if (reserved.has(i) || !Districts.allowed(type, i)) { ok = false; break; } }
+      if (ok) cands.push([c, c.cost + c.link.length * ROAD_TILE_COST + Math.hypot(c.gx - cx, c.gy - cy) * 4 + Districts.score(type, c.gx, c.gy, d.w, d.h)]);
+    }
+    cands.sort((u, v) => u[1] - v[1]);
+    const a = this.arr(), sale = this.sale();
+    Game.rebuildGrid();
+    for (const [c, score] of cands) {
+      // still free, still on the market, and the way to the road still open?
+      let ok = true;
+      for (let y = c.gy; y < c.gy + d.h && ok; y++) for (let x = c.gx; x < c.gx + d.w; x++) { const i = y * MAP + x, o = Game.grid[i]; if ((o && !this.isObstacle(o)) || (a[i] && !sale[i])) { ok = false; break; } }
+      if (ok) for (const [x, y] of c.link) { const o = Game.grid[y * MAP + x]; if (o && !this.isObstacle(o)) { ok = false; break; } }
+      if (!ok) { c.dead = true; continue; }
+      const roadCost = c.link.length * ROAD_TILE_COST;
+      return { gx: c.gx, gy: c.gy, cost: c.cost + roadCost, landCost: c.cost, roadCost, link: c.link, score, own: false };
+    }
+    return null;
+  },
+  /** plots a short new road can reach, found once a month */
+  accessCache(w, h) {
+    const key = `${Life.month()}|${Game.s.buildings.length}|${Game.s.obstacles.length}|${Game.s.expansions}`;
+    this._ac = this._ac || {};
+    const k2 = w + 'x' + h, cached = this._ac[k2];
+    if (cached && cached.key === key) return cached.list;
+    const a = this.arr(), sale = this.sale(), am = this.accessMap(null), LB = Game.landBox(), list = [];
+    Game.rebuildGrid();
+    const g = Game.grid, lp = Life.landPrice();
+    for (let gy = LB.y0; gy <= LB.y1 - h; gy++) for (let gx = LB.x0; gx <= LB.x1 - w; gx++) {
       let cost = 0, ok = true;
-      for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
+      for (let y = gy; y < gy + h && ok; y++) for (let x = gx; x < gx + w; x++) {
         const i = y * MAP + x;
-        if (!Game.isUnlocked(x, y) || reserved.has(i) || (typeof Water !== 'undefined' && Water.has(x, y)) || !Districts.allowed(type, i)) { ok = false; break; }
-        const o = Game.at(x, y);
+        if (!Game.isUnlocked(x, y) || (typeof Water !== 'undefined' && Water.has(x, y))) { ok = false; break; }
+        const o = g[i];
         if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
         const ow = a[i];
-        if (ow && fam.has(ow)) continue;
-        if (!ow) cost += this.statePrice(x, y);
-        else if (!sale[i]) { ok = false; break; }
-        else cost += sale[i];
+        if (!ow) cost += this.statePrice(x, y, lp);
+        else if (sale[i]) cost += sale[i];
+        else { ok = false; break; }
       }
       if (!ok) continue;
       // quick filter: some edge tile must be close to a road
       let near = false;
-      for (let x = gx; x < gx + d.w && !near; x++) for (const y of [gy - 1, gy + d.h]) { const i = y * MAP + x; if (y >= 0 && y < MAP && am.dist[i] > 0) { near = true; break; } }
-      for (let y = gy; y < gy + d.h && !near; y++) for (const x of [gx - 1, gx + d.w]) { const i = y * MAP + x; if (x >= 0 && x < MAP && am.dist[i] > 0) { near = true; break; } }
+      for (let x = gx; x < gx + w && !near; x++) for (const y of [gy - 1, gy + h]) { if (y >= 0 && y < MAP && am.dist[y * MAP + x] > 0) { near = true; break; } }
+      for (let y = gy; y < gy + h && !near; y++) for (const x of [gx - 1, gx + w]) { if (x >= 0 && x < MAP && am.dist[y * MAP + x] > 0) { near = true; break; } }
       if (!near) continue;
-      const link = this.linkFor(gx, gy, d.w, d.h, am);
-      if (!link || link.some(([x, y]) => reserved.has(y * MAP + x))) continue;
-      const roadCost = link.length * ROAD_TILE_COST;
-      const score = cost + roadCost + Math.hypot(gx - cx, gy - cy) * 4 + Districts.score(type, gx, gy, d.w, d.h);
-      if (!best || score < best.score) best = { gx, gy, cost: cost + roadCost, landCost: cost, roadCost, link, score, own: false };
+      const link = this.linkFor(gx, gy, w, h, am);
+      if (link) list.push({ gx, gy, cost, link });
     }
-    return best;
+    this._ac[k2] = { key, list };
+    return list;
   },
   hasRoad(gx, gy, w, h) {
     const isR = (x, y) => { const o = Game.at(x, y); return !!o && (o.type === 'road' || o.type === 'path'); };

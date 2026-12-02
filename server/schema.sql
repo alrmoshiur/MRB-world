@@ -134,3 +134,18 @@ CREATE TABLE IF NOT EXISTS mrb_registrations (
   created_at DATETIME    NOT NULL,
   KEY ip (ip_hash, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- v5: the town's history, one row per game month (population, treasury, food …)
+CREATE TABLE IF NOT EXISTS mrb_history (
+  town_id     VARCHAR(24)  NOT NULL,
+  game_month  INT          NOT NULL,
+  game_date   VARCHAR(20)  NULL,
+  population  INT          NOT NULL DEFAULT 0,
+  treasury    BIGINT       NOT NULL DEFAULT 0,
+  happiness   INT          NULL,
+  businesses  INT          NULL,
+  food        INT          NULL,
+  employed    INT          NULL,
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (town_id, game_month)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

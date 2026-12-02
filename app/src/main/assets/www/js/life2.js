@@ -106,7 +106,12 @@ Object.assign(Life, {
 
   /* ================= enterprises ================= */
   ownsBusiness(p) { return Game.s.buildings.some(b => b.priv && b.owner === p.id); },
-  businessesOf(p) { return Game.s.buildings.filter(b => b.priv && b.owner === p.id); },
+  businessesOf(p) {
+    // indexed once per change of buildings (asked for thousands of times a month)
+    const key = Game.s.buildings.length + ':' + this.month() + ':' + (this._boV || 0);
+    if (this._boK !== key) { this._boK = key; const m = this._bo = new Map(); for (const b of Game.s.buildings) if (b.priv && b.owner) { let l = m.get(b.owner); if (!l) m.set(b.owner, l = []); l.push(b); } }
+    return (this._bo.get(p.id) || []).filter(b => b.priv && b.owner === p.id);
+  },
   entName(b) { return b.ent ? b.ent.name : BUILDINGS[b.type].name; },
   investment(type) { return BUILDINGS[type].cost * 6 + this.landPrice() * BUILDINGS[type].w * BUILDINGS[type].h; },
   permitFee(type) { return Math.round(BUILDINGS[type].cost * 0.5 + 20); },

@@ -518,13 +518,21 @@ const Lease = {
     const home = p.home ? Life.bmap.get(p.home) : null;
     const cx = home ? home.gx : 24, cy = home ? home.gy : 24;
     const l = this.map();
-    const cands = [];
-    const LB = Game.landBox();
-    for (let y = LB.y0; y < LB.y1; y++) for (let x = LB.x0; x < LB.x1; x++) {
-      const i = y * MAP + x;
-      if (l[i] || !Game.isUnlocked(x, y) || Game.at(x, y) || Land.owner(x, y)) continue;
-      cands.push([i, Math.hypot(x - cx, y - cy)]);
+    // the free tiles are listed once a month (and when land changes)
+    const key = `${Life.month()}|${Game.s.buildings.length}|${Land.ver}|${Game.s.expansions}`;
+    if (this._fk !== key) {
+      this._fk = key; this._free = [];
+      Game.rebuildGrid();
+      const LB = Game.landBox();
+      for (let y = LB.y0; y < LB.y1; y++) for (let x = LB.x0; x < LB.x1; x++) {
+        const i = y * MAP + x;
+        if (!Game.isUnlocked(x, y) || Game.grid[i] || Land.owner(x, y)) continue;
+        this._free.push(i);
+      }
     }
+    if (!this._free.length) return have.length;
+    const cands = [];
+    for (const i of this._free) if (!l[i]) cands.push([i, Math.hypot(i % MAP - cx, ((i / MAP) | 0) - cy)]);
     cands.sort((a, b) => a[1] - b[1]);
     for (const [i] of cands.slice(0, 2 - have.length)) l[i] = p.id;
     return this.tilesOf(p.id).length;

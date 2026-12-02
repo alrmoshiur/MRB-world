@@ -68,10 +68,16 @@ const DB = {
       if (this.mode === 'idb') {
         const ids = full ? [...Life.people.keys()] : [...Life.dirty];
         Life.dirty.clear();
-        const t = this.tx(['citizens', 'kv'], 'readwrite');
-        const st = t.objectStore('citizens');
-        if (full) st.clear();
-        for (const id of ids) { const p = Life.people.get(id); if (p) st.put(p); }
+        const done = t => new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+        // citizens are written in batches with a breather in between, so the game keeps moving
+        if (full) { const c = this.tx(['citizens'], 'readwrite'); c.objectStore('citizens').clear(); await done(c); }
+        for (let i = 0; i < ids.length; i += 250) {
+          const c = this.tx(['citizens'], 'readwrite'), st = c.objectStore('citizens');
+          for (const id of ids.slice(i, i + 250)) { const p = Life.people.get(id); if (p) st.put(p); }
+          await done(c);
+          if (i + 250 < ids.length) await new Promise(r => setTimeout(r, 10));
+        }
+        const t = this.tx(['kv'], 'readwrite');
         const kv = t.objectStore('kv');
         kv.put({ k: 'lifeMeta', townKey: town, saved: Date.now(), count: Life.people.size });
         kv.put({ k: 'news', v: Life.news.slice(0, 400) });
@@ -149,7 +155,8 @@ const Cloud = {
     const m = Life.month();
     if (this._rankM !== m) {
       this._rankM = m;
-      this._rank = new Map(Life.living.filter(x => Life.ageM(x) >= 216).sort((a, b) => Life.netWorth(b) - Life.netWorth(a)).map((x, i) => [x.id, i + 1]));
+      const nw = new Map(Life.living.filter(x => Life.ageM(x) >= 216).map(x => [x.id, Life.netWorth(x)]));
+      this._rank = new Map([...nw.entries()].sort((a, b) => b[1] - a[1]).map(([id], i) => [id, i + 1]));
     }
     const h = Land.holding(p);
     const T = v => Math.round((v || 0) * TK_SCALE);
@@ -228,9 +235,14 @@ const Cloud = {
     if (auth && body) body = Object.assign({ _key: c.token || '' }, body);
     const headers = body ? { 'Content-Type': 'text/plain;charset=UTF-8' } : {};
     if (hdr) headers['X-Town-Token'] = c.token || '';
+    let payload = body ? JSON.stringify(body) : undefined;
+    // newer servers (schema 5+) take the big sync uploads gzip-compressed: much less mobile data
+    if (body && action === 'sync' && payload.length > 4096 && await this.gzOk(c.server)) {
+      try { payload = await this.gzip(payload); qs.set('gz', '1'); } catch (e) { /* send it plain */ }
+    }
     let res;
     try {
-      res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+      res = await fetch(`${c.server}?${qs}`, { method: body ? 'POST' : 'GET', headers, body: payload, cache: 'no-store' });
     } catch (e) {
       throw new Error(`Cannot reach ${this.host()}. Check that the address is exactly the one you open in your browser (for example https://yourdomain.com/mrbworld) and that the phone has internet.`);
     }
@@ -248,6 +260,19 @@ const Cloud = {
     if (!res.ok || !j.ok) throw new Error(j.error || `Server error ${res.status}`);
     return j;
   },
+  /** does this server understand gzip uploads? (asked once) */
+  async gzOk(url) {
+    if (typeof CompressionStream === 'undefined') return false;
+    this._gz = this._gz || {};
+    if (url in this._gz) return this._gz[url];
+    this._gz[url] = false;
+    try { const r = await fetch(`${url}?action=ping`, { cache: 'no-store' }); const j = await r.json(); this._gz[url] = (+j.schema || 0) >= 5; } catch (e) { /* keep it plain */ }
+    return this._gz[url];
+  },
+  async gzip(text) {
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+    return await new Response(stream).arrayBuffer();
+  },
   async syncServer(force) {
     const c = this.cfg();
     if (!c.townId || !c.token) {
@@ -258,10 +283,11 @@ const Cloud = {
       Game.save();
     }
     const now = Date.now();
-    const full = force || now - this.lastFull > 180000;
+    // everybody every 15 minutes; in between only the citizens whose life changed
+    const full = force || now - this.lastFull > 900000;
     const ids = full ? [...Life.people.keys()] : [...Life.cdirty];
     Life.cdirty.clear();
-    const citizens = ids.map(id => Life.people.get(id)).filter(Boolean).map(p => this.record(p));
+    const recordsOf = list => list.map(id => Life.people.get(id)).filter(Boolean).map(p => this.record(p));
     const first = { meta: this.meta() };
     const news = [];
     for (const n of Life.news) { if (n.id <= this.sentNews) break; news.push({ id: n.id, month: n.m, date: Life.dateStr(n.m), type: n.t, text: n.txt }); }
@@ -272,10 +298,13 @@ const Cloud = {
     const withState = force || now - this.lastState > 60000;
     if (withState) { first.state = this.coreState(); first.properties = this.properties(); first.enterprises = this.enterprisesList(); first.permits = this.permitsList(); }
     let sent = 0;
-    for (let i = 0; i === 0 || i < citizens.length; i += 300) {
-      const body = i === 0 ? Object.assign(first, { citizens: citizens.slice(0, 300) }) : { citizens: citizens.slice(i, i + 300) };
+    // records are made batch by batch, with a pause in between, so the game never stalls
+    for (let i = 0; i === 0 || i < ids.length; i += 200) {
+      const batch = recordsOf(ids.slice(i, i + 200));
+      const body = i === 0 ? Object.assign(first, { citizens: batch }) : { citizens: batch };
       await this.sreq('sync', {}, body, true);
       sent += body.citizens.length;
+      await new Promise(r => setTimeout(r, 30));
     }
     if (Life.news[0]) this.sentNews = Life.news[0].id;
     if (Life.ledger[0]) this.sentLedger = Life.ledger[0].id;
@@ -322,10 +351,13 @@ const Cloud = {
     const upd = {};
     upd[`${root}/meta`] = this.meta();
     const now = Date.now();
-    const full = force || now - this.lastFull > 180000;
+    const full = force || now - this.lastFull > 900000;
     const ids = full ? [...Life.people.keys()] : [...Life.cdirty];
     Life.cdirty.clear();
-    for (const id of ids) { const p = Life.people.get(id); if (p) upd[`${root}/citizens/${id}`] = this.record(p); }
+    for (let i = 0; i < ids.length; i++) {
+      const p = Life.people.get(ids[i]); if (p) upd[`${root}/citizens/${ids[i]}`] = this.record(p);
+      if (i % 200 === 199) await new Promise(r => setTimeout(r, 15));   // a breather for the game
+    }
     for (const n of Life.news) { if (n.id <= this.sentNews) break; upd[`${root}/news/${n.id}`] = { date: Life.dateStr(n.m), type: n.t, text: n.txt }; }
     const withState = force || now - this.lastState > 60000;
     if (withState) {

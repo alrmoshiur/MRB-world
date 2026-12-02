@@ -2,7 +2,22 @@
 
 A living-society simulation for Android. Real citizens are born, marry, work, buy land, build homes and businesses with their own money and grow a town into a country. You are the government: you approve or reject their plans, set taxes and decide how to help people.
 
-**Download:** [`dist/MRB-World-v10.0.0.apk`](dist/MRB-World-v10.0.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+**Download:** [`dist/MRB-World-v10.1.0.apk`](dist/MRB-World-v10.1.0.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
+
+## What's new in 10.1: smooth big towns, growing towns, working supply chains, server history
+- **Much less lag in big towns:**
+  - Looking for land used to re-check every tile of the town for every family, every month. Free plots are now listed once a month and reused.
+  - While you play, a month runs outside the drawing frames, and the citizens' bigger decisions (homes, land, permits, newcomers) run a moment later in separate small pieces.
+  - Saving to the phone and syncing online happen in small batches; ranking citizens by wealth no longer recalculates everyone's property again and again.
+  - In a test town of about 2,100 people, a month took 60 ms instead of 483 ms, and the longest pause while playing fell from about half a second to 0.1 s.
+- **Roads and buildings no longer go blank:** Android can throw away the game's stored pictures when memory runs low or the app comes back from the background. The game now checks every few seconds, and after coming back, and redraws them if they were lost.
+- **The town grows:** families move to town for work when there are jobs nobody is doing and homes with room to rent. More vacancies, a happier town and Open Borders bring more of them. The town can now hold 4,000 people (was 2,500). In a test, the town reached 1,050 people in 80 years (was 178).
+- **Supply chains:**
+  - when the town's raw materials (grain, milk, sugar, fruit, cotton …) are sold abroad, businesses that turn them into goods here look more attractive;
+  - a market already flooded (e.g. far more haircuts than people buy) puts newcomers off;
+  - businesses that find no free land offer an owner 30–50% above market for unused land, and investors sell sooner when the town is short of land;
+  - every business panel shows its supply chain: where its inputs come from and how much the town buys of what it makes.
+- **Server history (upload the new server files):** the MySQL server keeps one row per game month for each town, and the website shows charts of population, treasury, businesses and food. Sync uploads are gzip-compressed for servers that support it.
 
 ## What's new in 10.0: 8 children per family, new family lines, 10 more businesses
 - **About 8 children per couple:** each woman now wishes for 2–14 children, about 8 on average (it was 10–15, and mothers had about 10.5). In a 100-year test mothers had 8.3 children on average. Existing towns get the new wishes automatically.

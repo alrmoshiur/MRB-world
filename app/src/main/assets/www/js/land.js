@@ -38,10 +38,10 @@ const Land = {
   },
 
   /* ---------- prices ---------- */
-  statePrice(x, y) {
+  statePrice(x, y, lp) {
     const th = Game.townHall();
     const d = th ? Math.hypot(x - th.gx - 1, y - th.gy - 1) : 10;
-    return Math.round(Life.landPrice() * R.clamp(1.35 - d / 40, 0.8, 1.35));
+    return Math.round((lp || Life.landPrice()) * R.clamp(1.35 - d / 40, 0.8, 1.35));
   },
   price(x, y) {
     const i = y * MAP + x, o = this.arr()[i];
@@ -55,7 +55,7 @@ const Land = {
     return s;
   },
   usable(p, x, y) { const o = this.owner(x, y); return !!o && this.famIds(p).has(o); },
-  isObstacle(o) { return !!(o && OBSTACLES[o.type] && Game.s.obstacles.includes(o)); },
+  isObstacle(o) { return !!(o && OBSTACLES[o.type] && !o.water && !BUILDINGS[o.type]); },
 
   /**
    * best plot for a building. opts: ownOnly (family land only), stateOnly, zones, near [x,y]
@@ -63,6 +63,7 @@ const Land = {
    */
   findPlot(p, type, opts = {}) {
     const d = BUILDINGS[type];
+    if (!d) return null;
     const a = this.arr(), sale = this.sale();
     const fam = p ? this.famIds(p) : null;
     const zones = Game.s.zones || {};
@@ -70,41 +71,123 @@ const Land = {
     const D = typeof Districts !== 'undefined' ? Districts : null;
     const th = Game.townHall();
     const [cx, cy] = opts.near || [th ? th.gx + 1 : 24, th ? th.gy + 1 : 24];
-    // land bought for a business that waits for its permit is kept free
-    const reserved = new Set();
-    for (const a of (Game.s.life && Game.s.life.permits) || []) {
-      if (a.st !== 'pending' || a.gx == null || !BUILDINGS[a.type] || opts.forApp === a.id) continue;
-      const ad = BUILDINGS[a.type];
-      for (let y = a.gy; y < a.gy + ad.h; y++) for (let x = a.gx; x < a.gx + ad.w; x++) reserved.add(y * MAP + x);
-      if (a.tiles) for (const [x, y] of a.tiles) reserved.add(y * MAP + x);   // a planned road
-    }
-    let best = null;
-    const LB = Game.landBox();
-    for (let gy = LB.y0; gy <= LB.y1 - d.h; gy++) for (let gx = LB.x0; gx <= LB.x1 - d.w; gx++) {
-      let cost = 0, own = 0, ok = true;
-      for (let y = gy; y < gy + d.h && ok; y++) for (let x = gx; x < gx + d.w; x++) {
-        if (!Game.isUnlocked(x, y) || reserved.has(y * MAP + x)) { ok = false; break; }
-        const o = Game.at(x, y);
-        if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
-        const i = y * MAP + x, ow = a[i];
-        if ((useZones || D) && D && !D.allowed(type, i)) { ok = false; break; }
+    const reserved = this.reservedTiles(opts.forApp);
+    Game.rebuildGrid();
+    const g = Game.grid;
+    const isR = (x, y) => { if (x < 0 || y < 0 || x >= MAP || y >= MAP) return false; const o = g[y * MAP + x]; return !!o && (o.type === 'road' || o.type === 'path'); };
+    // the full check of one position (as before)
+    const check = (gx, gy) => {
+      if (gx < 0 || gy < 0 || gx > MAP - d.w || gy > MAP - d.h) return null;
+      let cost = 0, own = 0;
+      for (let y = gy; y < gy + d.h; y++) for (let x = gx; x < gx + d.w; x++) {
+        const i = y * MAP + x;
+        if (!Game.isUnlocked(x, y) || reserved.has(i)) return null;
+        const o = g[i];
+        if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else return null; }
+        if ((useZones || D) && D && !D.allowed(type, i)) return null;
+        const ow = a[i];
         if (ow && fam && fam.has(ow)) { own++; continue; }
-        if (opts.ownOnly) { ok = false; break; }
+        if (opts.ownOnly) return null;
         if (!ow) cost += this.statePrice(x, y);
-        else if (opts.stateOnly || !sale[i]) { ok = false; break; }
+        else if (opts.stateOnly || !sale[i]) return null;
         else cost += sale[i];
       }
-      if (!ok) continue;
-      if (opts.stateOnly && own) continue;
+      if (opts.stateOnly && own) return null;
       let road = false;
-      const isR = (x, y) => { const o = Game.at(x, y); return !!o && (o.type === 'road' || o.type === 'path'); };
       for (let x = gx; x < gx + d.w && !road; x++) if (isR(x, gy - 1) || isR(x, gy + d.h)) road = true;
       for (let y = gy; y < gy + d.h && !road; y++) if (isR(gx - 1, y) || isR(gx + d.w, y)) road = true;
-      if (!road) continue;
-      const score = cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 2000 + (D ? D.score(type, gx, gy, d.w, d.h) : 0);
-      if (!best || score < best.score) best = { gx, gy, cost, own: own === d.w * d.h, score };
+      return road ? { cost, own } : null;
+    };
+    const scoreOf = (gx, gy, cost, own) => cost + Math.hypot(gx - cx, gy - cy) * 4 - own * 2000 + (D ? D.score(type, gx, gy, d.w, d.h) : 0);
+    let best = null;
+    // 1) plots touching the family's own land (only a few tiles to look at)
+    if (fam) {
+      const seen = new Set();
+      for (const id of fam) for (const i of this.tilesOwnedBy(id)) {
+        const x = i % MAP, y = (i / MAP) | 0;
+        for (let dy = 0; dy < d.h; dy++) for (let dx = 0; dx < d.w; dx++) {
+          const gx = x - dx, gy = y - dy, k = gy * MAP + gx;
+          if (seen.has(k)) continue; seen.add(k);
+          const r = check(gx, gy);
+          if (!r) continue;
+          const score = scoreOf(gx, gy, r.cost, r.own);
+          if (!best || score < best.score) best = { gx, gy, cost: r.cost, own: r.own === d.w * d.h, score };
+        }
+      }
+    }
+    if (opts.ownOnly) return best;
+    // 2) land on the market: the list of free plots beside a road is made once a month
+    const cands = [];
+    for (const c of this.plotCache(d.w, d.h)) {
+      if (c.dead) continue;
+      let ok = true;
+      for (let y = c.gy; y < c.gy + d.h && ok; y++) for (let x = c.gx; x < c.gx + d.w; x++) {
+        const i = y * MAP + x;
+        if (reserved.has(i) || (D && (useZones || D) && !D.allowed(type, i))) { ok = false; break; }
+      }
+      if (ok) cands.push([c, scoreOf(c.gx, c.gy, c.cost, 0)]);
+    }
+    cands.sort((u, v) => u[1] - v[1]);
+    for (const [c] of cands) {
+      if (best && scoreOf(c.gx, c.gy, c.cost, 0) >= best.score) break;
+      const r = check(c.gx, c.gy);            // still free and for sale?
+      if (!r) { c.dead = true; continue; }
+      const score = scoreOf(c.gx, c.gy, r.cost, r.own);
+      if (!best || score < best.score) best = { gx: c.gx, gy: c.gy, cost: r.cost, own: r.own === d.w * d.h, score };
+      break;
     }
     return best;
+  },
+  /** tiles reserved for pending permits (their plots and planned roads) */
+  reservedTiles(skip) {
+    const out = new Set();
+    for (const a of (Game.s.life && Game.s.life.permits) || []) {
+      if (a.st !== 'pending' || a.gx == null || !BUILDINGS[a.type] || skip === a.id) continue;
+      const ad = BUILDINGS[a.type];
+      for (let y = a.gy; y < a.gy + (a.h || ad.h); y++) for (let x = a.gx; x < a.gx + (a.w || ad.w); x++) out.add(y * MAP + x);
+      if (a.tiles) for (const [x, y] of a.tiles) out.add(y * MAP + x);
+    }
+    return out;
+  },
+  /** the tiles each owner has (rebuilt when land changes hands) */
+  tilesOwnedBy(id) {
+    if (this._oiV !== this.ver || !this._oi) {
+      const m = new Map(), a = this.arr();
+      for (let i = 0; i < a.length; i++) { const o = a[i]; if (o > 0) { let l = m.get(o); if (!l) m.set(o, l = []); l.push(i); } }
+      this._oi = m; this._oiV = this.ver;
+    }
+    return this._oi.get(id) || [];
+  },
+  /** free plots beside a road that are on the market (public land or for sale), made once a month */
+  plotCache(w, h) {
+    const key = `${Life.month()}|${Game.s.buildings.length}|${Game.s.obstacles.length}|${Game.s.expansions}`;
+    this._pc = this._pc || {};
+    const k2 = w + 'x' + h, c = this._pc[k2];
+    if (c && c.key === key) return c.list;
+    Game.rebuildGrid();
+    const g = Game.grid, a = this.arr(), sale = this.sale(), LB = Game.landBox(), list = [];
+    const isR = (x, y) => { if (x < 0 || y < 0 || x >= MAP || y >= MAP) return false; const o = g[y * MAP + x]; return !!o && (o.type === 'road' || o.type === 'path'); };
+    const lp = Life.landPrice();
+    for (let gy = LB.y0; gy <= LB.y1 - h; gy++) for (let gx = LB.x0; gx <= LB.x1 - w; gx++) {
+      let cost = 0, ok = true;
+      for (let y = gy; y < gy + h && ok; y++) for (let x = gx; x < gx + w; x++) {
+        const i = y * MAP + x;
+        if (!Game.isUnlocked(x, y)) { ok = false; break; }
+        const o = g[i];
+        if (o) { if (this.isObstacle(o)) cost += OBSTACLES[o.type].cost * 0.5; else { ok = false; break; } }
+        const ow = a[i];
+        if (!ow) cost += this.statePrice(x, y, lp);
+        else if (sale[i]) cost += sale[i];
+        else { ok = false; break; }
+      }
+      if (!ok) continue;
+      let road = false;
+      for (let x = gx; x < gx + w && !road; x++) if (isR(x, gy - 1) || isR(x, gy + h)) road = true;
+      for (let y = gy; y < gy + h && !road; y++) if (isR(gx - 1, y) || isR(gx + w, y)) road = true;
+      if (road) list.push({ gx, gy, cost });
+    }
+    this._pc[k2] = { key, list };
+    return list;
   },
 
   /** buy every tile of a plot that the family doesn't own yet. Returns what was paid (incl. stamp duty). */
@@ -164,7 +247,11 @@ const Land = {
     return c;
   },
   holding(p) { return this.counts().get(p.id) || { tiles: 0, vacant: 0, sale: 0 }; },
-  stateTiles() { let n = 0; const a = this.arr(); for (let i = 0; i < a.length; i++) if (!a[i] && Game.s.chunks[Math.floor(Math.floor(i / MAP) / CHUNK) * CHUNKS + Math.floor((i % MAP) / CHUNK)]) n++; return n; },
+  stateTiles() {
+    if (this._stV === this.ver && this._stE === Game.s.expansions) return this._st;
+    let n = 0; const a = this.arr(); for (let i = 0; i < a.length; i++) if (!a[i] && Game.s.chunks[Math.floor(Math.floor(i / MAP) / CHUNK) * CHUNKS + Math.floor((i % MAP) / CHUNK)]) n++;
+    this._stV = this.ver; this._stE = Game.s.expansions; this._st = n; return n;
+  },
 
   /* ---------- monthly: land tax, people who need money sell land ---------- */
   monthly() {
@@ -199,7 +286,10 @@ window.Land = Land;
 Object.assign(Life, {
   netWorth(p) {
     let nw = p.bal;
-    for (const b of Game.s.buildings) if (b.owner === p.id) nw += (b.ent ? b.ent.value : b.value) || 0;
+    // what each owner's buildings are worth, indexed once (asked for every citizen)
+    const key = Game.s.buildings.length + ':' + this.month() + ':' + Math.round(Date.now() / 2000);
+    if (this._bvK !== key) { this._bvK = key; const m = this._bv = new Map(); for (const b of Game.s.buildings) if (b.owner) m.set(b.owner, (m.get(b.owner) || 0) + ((b.ent ? b.ent.value : b.value) || 0)); }
+    nw += this._bv.get(p.id) || 0;
     if (p.car) nw += VEHICLES[p.car.m].price * 0.5;
     nw += Land.holding(p).vacant * this.landPrice();
     return nw;

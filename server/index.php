@@ -142,6 +142,22 @@ async function refresh() {
   await renderTab();
 }
 const kvTable = (o, money) => `<table><tbody>${Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td style="text-align:right">${money ? tk(v) : esc(v)}</td></tr>`).join('') || '<tr><td class="small">—</td></tr>'}</tbody></table>`;
+/* ---------- history charts (one point per game month, kept by the server) ---------- */
+function spark(rows, key, label, color, fmt) {
+  const pts = rows.map(r => +r[key]).filter(v => !isNaN(v));
+  if (pts.length < 2) return '';
+  const W = 520, H = 110, min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
+  const d = pts.map((v, i) => `${(i / (pts.length - 1) * W).toFixed(1)},${(H - 8 - (v - min) / span * (H - 20)).toFixed(1)}`).join(' ');
+  return `<div class="card" style="padding:8px 10px;margin:0"><div><b>${label}</b> <span class="small">${fmt(pts[0])} → <b>${fmt(pts[pts.length - 1])}</b></span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:110px"><polyline fill="none" stroke="${color}" stroke-width="2.5" points="${d}"/></svg>
+    <div class="small" style="display:flex;justify-content:space-between"><span>${esc(rows[0].game_date || '')}</span><span>${esc(rows[rows.length - 1].game_date || '')}</span></div></div>`;
+}
+function charts(rows, total) {
+  if (!rows || rows.length < 2) return '<p class="small">The history fills up as the game syncs (one point per game month).</p>';
+  return `<p class="small">📈 History kept by the server: ${num(total)} game months.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-bottom:12px">
+    ${spark(rows, 'population', '👥 Population', '#2e86de', num)}${spark(rows, 'treasury', '🏛️ Treasury', '#27ae60', tk)}
+    ${spark(rows, 'businesses', '🏢 Private businesses', '#e67e22', num)}${spark(rows, 'food', '🍚 Food needs met %', '#c0392b', v => v + '%')}</div>`;
+}
 async function renderTab() {
   const P = $('panel'), m = meta;
   if (tab === 'overview') {
@@ -149,7 +165,8 @@ async function renderTab() {
       ['Couples', num(m.couples)], ['Homeless', num(m.homeless)], ['Citizens’ savings', tk((m.wealth || 0) * 250)], ['Self-employed', m.selfEmployed ?? '—'], ['Cars', m.cars ?? '—'],
       ['Land price / tile', tk(m.landPriceTaka)], ['Government land', m.governmentLandTiles ?? '—'], ['Births / deaths / marriages', m.stats ? `${num(m.stats.births)} / ${num(m.stats.deaths)} / ${num(m.stats.marriages)}` : '—'],
       ['Homes built / sold', m.stats ? `${num(m.stats.housesBuilt)} / ${num(m.stats.housesSold)}` : '—']];
-    P.innerHTML = `<h3 style="margin-top:0">📊 ${esc(m.town || '')}</h3><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><div>${esc(v ?? '—')}</div>`).join('')}</div>`;
+    P.innerHTML = `<h3 style="margin-top:0">📊 ${esc(m.town || '')}</h3><div id="charts" class="small">Loading the town's history…</div><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><div>${esc(v ?? '—')}</div>`).join('')}</div>`;
+    api('history').then(h => { const el = $('charts'); if (el) el.innerHTML = charts(h.history, h.total); }).catch(e => { const el = $('charts'); if (el) el.textContent = 'History: ' + e.message + ' (upload the new api.php and schema.sql)'; });
   } else if (tab === 'gov') {
     const b = m.budgetLastMonth || {}, y = m.budgetThisYear || {}, r = m.taxRates || {};
     P.innerHTML = `<h3 style="margin-top:0">🏛️ Government</h3><div class="stats"><div class="card stat">🏛️<b>${tk(m.treasuryTaka)}</b><span>Treasury</span></div><div class="card stat">📥<b>${tk(b.income)}</b><span>Income last month</span></div>

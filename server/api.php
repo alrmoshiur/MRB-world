@@ -28,7 +28,7 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 $CFG = require __DIR__ . '/config.php';
 session_name('mrbadmin');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
@@ -110,13 +110,26 @@ function townKey(): string {
     if ($k !== null) return $k;
     $k = (string)($_SERVER['HTTP_X_TOWN_TOKEN'] ?? ($_GET['key'] ?? ''));
     if ($k === '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-        $d = json_decode(file_get_contents('php://input') ?: '', true);
+        $d = json_decode(rawInput(), true);
         if (is_array($d) && isset($d['_key'])) $k = (string)$d['_key'];
     }
     return $k;
 }
-function body(): array {
+/** the request body, read once; the app may send it gzip-compressed (?gz=1) */
+function rawInput(): string {
+    static $raw = null;
+    if ($raw !== null) return $raw;
     $raw = file_get_contents('php://input') ?: '';
+    if (!empty($_GET['gz']) && $raw !== '') {
+        $dec = @gzdecode($raw);
+        if ($dec === false) fail('Could not read the compressed data', 400);
+        if (strlen($dec) > 48 * 1024 * 1024) fail('Request too large', 413);
+        $raw = $dec;
+    }
+    return $raw;
+}
+function body(): array {
+    $raw = rawInput();
     if (strlen($raw) > 24 * 1024 * 1024) fail('Request too large', 413);
     $d = json_decode($raw, true);
     if (!is_array($d)) fail('Invalid JSON body');
@@ -246,7 +259,7 @@ case 'admin_delete': {
     if ($method !== 'POST') fail('POST required', 405);
     $town = townId();
     $pdo = db();
-    foreach (['mrb_citizens', 'mrb_news', 'mrb_properties', 'mrb_ledger', 'mrb_enterprises', 'mrb_permits'] as $t) $pdo->prepare("DELETE FROM $t WHERE town_id = ?")->execute([$town]);
+    foreach (['mrb_citizens', 'mrb_news', 'mrb_properties', 'mrb_ledger', 'mrb_enterprises', 'mrb_permits', 'mrb_history'] as $t) $pdo->prepare("DELETE FROM $t WHERE town_id = ?")->execute([$town]);
     $pdo->prepare('DELETE FROM mrb_towns WHERE id = ?')->execute([$town]);
     out(['ok' => true]);
 }
@@ -265,6 +278,11 @@ case 'sync': {
             $pdo->prepare('UPDATE mrb_towns SET name=?, game_month=?, game_date=?, population=?, meta=?, updated_at=? WHERE id=?')
                 ->execute([s($m['town'] ?? 'My Town', 80), i($m['month'] ?? 0), s($m['date'] ?? '', 20), i($m['population'] ?? 0),
                     json_encode($m, JSON_UNESCAPED_UNICODE), $now, $town]);
+            if (isset($m['month'])) {
+                $pdo->prepare('INSERT IGNORE INTO mrb_history (town_id,game_month,game_date,population,treasury,happiness,businesses,food,employed,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([$town, i($m['month']), s($m['date'] ?? '', 20), i($m['population'] ?? 0), i($m['treasuryTaka'] ?? 0), i($m['happiness'] ?? null),
+                        i($m['enterprises'] ?? null), isset($m['market']['foodNeedsMet']) ? i($m['market']['foodNeedsMet']) : null, i($m['employed'] ?? null), $now]);
+            }
         }
         if (isset($d['state']) && is_string($d['state'])) {
             $pdo->prepare('UPDATE mrb_towns SET state=? WHERE id=?')->execute([$d['state'], $town]);
@@ -334,6 +352,18 @@ case 'sync': {
         fail('Sync failed: ' . $e->getMessage(), 500);
     }
     out(['ok' => true, 'citizens' => $n, 'time' => $now]);
+}
+
+case 'history': {
+    $town = townId();
+    requireRead($town);
+    $st = db()->prepare('SELECT game_month,game_date,population,treasury,happiness,businesses,food,employed FROM mrb_history WHERE town_id=? ORDER BY game_month');
+    $st->execute([$town]);
+    $rows = $st->fetchAll();
+    // at most 400 points for the charts
+    $n = count($rows);
+    if ($n > 400) { $step = $n / 400; $out = []; for ($k = 0; $k < 400; $k++) $out[] = $rows[(int)floor($k * $step)]; $out[] = $rows[$n - 1]; $rows = $out; }
+    out(['ok' => true, 'history' => $rows, 'total' => $n]);
 }
 
 case 'town': {
