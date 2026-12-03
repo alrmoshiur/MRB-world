@@ -4,6 +4,10 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.6.1: the family race is easy to find
+- **🏆 Families button** next to 📋 Registry on the main screen: one tap opens the ranking of family lines.
+- In the Registry, the 🏆 Families tab now comes right after 👥 Citizens (it was the 7th tab and hidden off-screen on phones), and the tab row scrolls to show the open tab.
+
 ## What's new in 10.6: businesses stay in the family, homes and shops are renewed
 - **The town keeps growing while you are away:**
   - Permits that only the government can decide (a state bank loan, government land, public works) are no longer waited for forever. Without a decision for 5 years (30 minutes) the citizen withdraws the application and makes other plans. In a 90-year test without a player, such permits used to pile up (38 at once, some waiting 27 years) and blocked their applicants. Now none waits longer than 5 years.

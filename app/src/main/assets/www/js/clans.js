@@ -99,11 +99,21 @@ NEWS_ICON.clan = '🏆';
   UI.openRegistry = function (tab) {
     baseOpen.call(this, tab);
     if (!this.panel || !this.panel.tabs || this.panel.tabs.some(t => t.id === 'lines')) return;
-    const i = this.panel.tabs.findIndex(t => t.id === 'stats');
-    this.panel.tabs.splice(i >= 0 ? i : this.panel.tabs.length, 0, { id: 'lines', name: 'Families', icon: '🏆' });
+    // right after Citizens, so it is seen without scrolling the tabs
+    const i = this.panel.tabs.findIndex(t => t.id === 'people');
+    this.panel.tabs.splice(i >= 0 ? i + 1 : 0, 0, { id: 'lines', name: 'Families', icon: '🏆' });
     if (tab === 'lines') this.panel.tab = 'lines';
     this.renderPanel(false);
   };
+  // a button of its own next to the Registry
+  const reg = document.getElementById('btn-registry');
+  if (reg && !document.getElementById('btn-families')) {
+    const btn = document.createElement('button');
+    btn.className = 'rbtn small'; btn.id = 'btn-families'; btn.setAttribute('aria-label', 'Family lines: which family is the richest');
+    btn.innerHTML = '<span>🏆</span><em>Families</em>';
+    btn.onclick = () => { Audio2.play('open'); UI.openRegistry('lines'); };
+    reg.after(btn);
+  }
   // the yearly race
   const baseYear = Life.newYear;
   Life.newYear = function () { const r = baseYear.apply(this, arguments); try { Clans.yearly(); } catch (e) { console.error(e); } return r; };
