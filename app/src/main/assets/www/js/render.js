@@ -421,7 +421,10 @@ const Render = {
     World.addDrawables(list, view);
     list.sort((a, b) => a.k - b.k);
     this.drawList = list;
+    // layer 'base': only what stands still (see power.js); 'moving' things are drawn on top each frame
+    const layer = this.layer;
     for (const it of list) {
+      if (layer === 'base' && (it.c || (it.fn && !it.st))) continue;
       if (it.b) this.drawBuilding(ctx, it.b);
       else if (it.o) this.drawSprite(ctx, Sprites.obstacle(it.o.type), it.o.gx, it.o.gy);
       else if (it.c) this.drawCitizen(ctx, it.c);

@@ -4,6 +4,13 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.8: the phone stays cool, even in a big town
+- Measured in a town of 4,000 people: the simulation itself (people, businesses, the market) is only about 10% of the phone's work. Drawing the town is about 90%. So the heat came from drawing, and running the town on a server would not have helped (the phone still has to draw it, and the game would stop working without internet).
+- **The still picture:** ground, roads, buildings, trees, the sea and the night lights hardly change from one moment to the next, but they were drawn again 30–60 times every second. Now, while you are not moving the map, they are drawn about 4 times a second (Battery saver: 2) into a ready picture. Every other frame copies that picture and draws only what moves on top: walkers, cars, workers, rickshaws, birds, clouds, rain. At night the moving people are darkened like the town under them.
+- While you move or zoom the map, everything is drawn fully as before, so moving stays smooth.
+- Measured (same computer, sharp 2× picture): normal town 99% → 36% of the processor; 4,000-person town 100% → 47%, with more pictures per second than before (28 instead of 17).
+- ✨ Smooth draws everything in every frame, like before.
+
 ## What's new in 10.7.1: sharp houses again
 - In big towns the houses looked blurry and pixelated. Drawing a large town takes longer, so 10.7 lowered the resolution step by step down to 1×, and on a sharp phone screen the picture was then stretched about 3.5 times. It also never went back up.
 - Now ⚖️ Balanced draws at 2× (as sharp as before 10.7) and never goes below 1.75×. 🔋 Battery saver uses 1.5× (never below 1.25×), and ✨ Smooth goes up to 3×.

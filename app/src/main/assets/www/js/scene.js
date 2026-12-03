@@ -351,12 +351,12 @@ const Scene = {
     for (const t of farm) {
       const c = Render.tileToWorld(t.x + 0.5, t.y + 0.5);
       if (!Render.inView(c[0], c[1], view)) continue;
-      list.push({ k: t.x + t.y + 0.4, fn: ctx => this.drawCrops(ctx, t, cyc) });
+      list.push({ k: t.x + t.y + 0.4, st: 1, fn: ctx => this.drawCrops(ctx, t, cyc) });
     }
     for (const s of signs) {
       const c = Render.tileToWorld(s.x + 0.5, s.y + 0.5);
       if (!Render.inView(c[0], c[1], view)) continue;
-      list.push({ k: s.x + s.y + 0.6, fn: ctx => this.drawSign(ctx, s) });
+      list.push({ k: s.x + s.y + 0.6, st: 1, fn: ctx => this.drawSign(ctx, s) });
     }
     // pegs on land that was just bought
     for (const e of Land.events()) {

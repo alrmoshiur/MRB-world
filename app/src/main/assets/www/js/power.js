@@ -8,6 +8,8 @@
      phone for a minute or while a panel covers the town; the picture stays
      sharp (2× resolution, never below 1.75×). Nothing is drawn behind the title screen.
    • Walkers and cars keep their real speed at the lower picture rate.
+   • The still part of the town (ground, roads, buildings, trees) is drawn only a
+     few times a second; in between only the moving things are drawn on top.
    • When drawing is slow on a phone, the resolution goes down a step by itself.
    • No sound work while the sound and music are off; the audio stops completely
      when both are off.
@@ -18,9 +20,10 @@
 
 const POWER_MODES = {
   // dpr: sharpness (1 = one picture dot per screen point); low: the least it may drop to on a slow phone
-  saver: { label: '🔋 Battery saver', fps: 20, touch: 30, idle: 10, dpr: 1.5, low: 1.25, save: 20000 },
-  balanced: { label: '⚖️ Balanced', fps: 30, touch: 60, idle: 15, dpr: 2, low: 1.75, save: 15000 },
-  smooth: { label: '✨ Smooth', fps: 60, touch: 60, idle: 30, dpr: 3, low: 2, save: 5000 },
+  // still: how often (ms) the standing-still part of the town is drawn again (0 = every picture)
+  saver: { label: '🔋 Battery saver', fps: 20, touch: 30, idle: 10, dpr: 1.5, low: 1.25, still: 500, save: 20000 },
+  balanced: { label: '⚖️ Balanced', fps: 30, touch: 60, idle: 15, dpr: 2, low: 1.75, still: 250, save: 15000 },
+  smooth: { label: '✨ Smooth', fps: 60, touch: 60, idle: 30, dpr: 3, low: 2, still: 0, save: 5000 },
 };
 
 const Power = {
@@ -81,6 +84,70 @@ window.Power = Power;
       else if (Power.cost < 12 && (this.dprCap || c.dpr) < c.dpr && this.dpr < (window.devicePixelRatio || 1)) { this.dprCap = Math.min(c.dpr, (this.dprCap || c.dpr) + 0.25); this.resize(); Power.cost = 0; }
     }
     return r;
+  };
+
+  /* The still picture. Ground, roads, houses, trees, night lights and the sea hardly change,
+     but drawing them is nearly all of the phone's work. While the map is not being moved,
+     they are drawn a few times a second into a ready picture; every other frame copies that
+     picture and draws only what moves (walkers, cars, workers, birds, clouds, rain) on top. */
+  const L = { cache: null, cctx: null, actor: null, actx: null, key: '', moveT: 0, baseT: 0, inputT: 0, valid: false };
+  Power.layers = L;
+  for (const [o, k] of [[Render, 'drawParticles'], [World, 'drawBirds'], [Render, 'drawClouds'], [World, 'drawRainAndRainbow'], [Render, 'drawFloats']]) {
+    const f = o[k];
+    o[k] = function (...a) { if (Render.layer === 'base') return; return f.apply(this, a); };
+  }
+  const fresh = (c, w, h) => { if (c && c.width === w && c.height === h) return c; const n = document.createElement('canvas'); n.width = w; n.height = h; return n; };
+  const baseDraw = Render.draw;
+  Render.draw = function () {
+    const c = Power.cfg(), cv = this.canvas, now = performance.now();
+    const key = `${this.cam.x.toFixed(2)},${this.cam.y.toFixed(2)},${this.cam.zoom.toFixed(4)},${cv.width},${cv.height}`;
+    if (key !== L.key) { L.key = key; L.moveT = now; L.valid = false; }
+    const still = c.still && now - L.moveT > 250 && !this.ghost && !this.follow && !this.camTarget &&
+      !(typeof UI !== 'undefined' && (UI.mode === 'edit' || UI.mode === 'zone'));
+    if (!still) { L.valid = false; return baseDraw.call(this); }
+    const nc = fresh(L.cache, cv.width, cv.height);
+    if (nc !== L.cache) { L.cache = nc; L.cctx = nc.getContext('2d'); L.valid = false; }
+    const ctx = this.ctx;
+    if (!L.valid || now - L.baseT > c.still || Power.lastInput !== L.inputT) {
+      L.inputT = Power.lastInput;
+      this.layer = 'base';
+      try { baseDraw.call(this); } finally { this.layer = null; }
+      L.cctx.setTransform(1, 0, 0, 1, 0, 0); L.cctx.globalCompositeOperation = 'copy'; L.cctx.drawImage(cv, 0, 0); L.cctx.globalCompositeOperation = 'source-over';
+      L.valid = true; L.baseT = now;
+    } else {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(L.cache, 0, 0);
+    }
+    this.drawMoving(ctx);
+  };
+  /** only the things that move, on top of the still picture */
+  Render.drawMoving = function (ctx) {
+    const z = this.cam.zoom, dpr = this.dpr, view = this.view;
+    if (!view) return;
+    const T = [dpr * z, 0, 0, dpr * z, dpr * (this.W / 2 - this.cam.x * z), dpr * (this.H / 2 - this.cam.y * z)];
+    let list = [];
+    if (z > 0.45) for (const c of this.citizens) { const w = this.tileToWorld(c.x, c.y); if (this.inView(w[0], w[1], view)) list.push({ k: c.x + c.y + 0.2, c }); }
+    World.addDrawables(list, view);
+    list = list.filter(it => it.c || (it.fn && !it.st));
+    list.sort((a, b) => a.k - b.k);
+    const dk = World.darkness ? World.darkness() : 0, rain = World.rain && World.rain.on;
+    let t = ctx;
+    if (list.length && (dk > 0.01 || rain)) {
+      // at night the walkers must be as dark as the town under them
+      const na = fresh(L.actor, this.canvas.width, this.canvas.height);
+      if (na !== L.actor) { L.actor = na; L.actx = na.getContext('2d'); }
+      t = L.actx; t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, na.width, na.height);
+    }
+    t.setTransform(...T); t.imageSmoothingEnabled = true;
+    for (const it of list) { try { if (it.c) this.drawCitizen(t, it.c); else it.fn(t); } catch (e) { /* one figure must not stop the picture */ } }
+    if (t !== ctx) {
+      t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-atop';
+      t.fillStyle = `rgba(18,26,66,${Math.min(0.62, dk * 0.58 + (rain ? 0.12 : 0)).toFixed(3)})`;
+      t.fillRect(0, 0, L.actor.width, L.actor.height); t.globalCompositeOperation = 'source-over';
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(L.actor, 0, 0);
+    }
+    ctx.setTransform(...T);
+    this.drawParticles(ctx); World.drawBirds(ctx, view); this.drawClouds(ctx, view); World.drawRainAndRainbow(ctx); this.drawFloats(ctx);
   };
 
   // nothing runs while the app is in the background (the catch-up does it on return)
