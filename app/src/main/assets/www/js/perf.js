@@ -37,7 +37,7 @@ window.Perf = Perf;
 (function wirePerf() {
   // the heavy decisions of a month wait for their own turn while playing
   // (each heavy part waits for its own turn; the screen is drawn in between)
-  for (const name of ['applications', 'housing', 'lifestyle', 'enterprises', 'classify', 'landInvest', 'bizMarket', 'upgradeHomes', 'immigration', 'devApplications', 'bizDeals']) Perf.slice(Life, name);
+  for (const name of ['applications', 'housing', 'lifestyle', 'enterprises', 'classify', 'landInvest', 'bizMarket', 'upgradeHomes', 'immigration', 'devApplications', 'bizDeals', 'renewals']) Perf.slice(Life, name);
   Perf.slice(Market, 'step');
   // a month during play runs outside the drawing frame, then its deferred parts one by one
   Life.update = function () {

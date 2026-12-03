@@ -23,6 +23,7 @@ const WEALTH_CLASSES = [
 BUILDINGS.farmplot = { name: 'Private Farm', cat: 'farm', w: 2, h: 2, cost: 150, level: 1, xp: 0, privateOnly: true, desc: 'A family farm run by a citizen.' };
 JOBS.farmplot = [2, 'Farm Hand', 600, 0];
 const AUTO_APPROVE_MONTHS = 20;  // 10 real minutes (1 month = 30 s)
+const HELD_PATIENCE = 60;       // 30 real minutes: how long a citizen waits for a decision only the government can take
 const ENT_TYPES = ['farmplot', 'coop', 'cowshed', 'sheepfold', 'pigsty', 'apiary', 'bakery', 'feedmill', 'dairy', 'sweets', 'textile', 'juicebar',
   'fastfood', 'grill', 'soapworks', 'toyfactory', 'cafe', 'grocery', 'boutique', 'restaurant', 'spa', 'toystore', 'hotel',
   'mine', 'school', 'hospital', 'library', 'cinema'];

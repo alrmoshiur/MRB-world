@@ -24,7 +24,7 @@ const Away = {
     const room = Math.max(0, this.limit() - this.backlog);
     const n = Math.min(pending, room);
     if (n <= 0) return;
-    if (!this.backlog) { this.total = 0; this.from = Life.month(); this.pop0 = Life.livingCount; this.b0 = Game.s.buildings.filter(b => b.type !== 'road' && b.type !== 'path').length; }
+    if (!this.backlog) { this.total = 0; this.from = Life.month(); this.pop0 = Life.livingCount; this.b0 = Game.s.buildings.filter(b => b.type !== 'road' && b.type !== 'path').length; this.snap = this.counts(); }
     this.backlog += n; this.total += n;
     if (!this.running) { this.running = true; setTimeout(() => this.loop(), 0); }
   },
@@ -76,6 +76,12 @@ const Away = {
     const note = document.getElementById('title-note');
     if (note && !MRB.started && MRB.booted) note.textContent = `Your town is catching up in the background (${Math.round(done / this.total * 100)}%). You can play now!`;
   },
+  /** what the citizens did: businesses opened, homes built, land bought, permits asked for */
+  counts() {
+    const st = Game.s.life.stats || {};
+    let land = 0; for (const o of Land.arr()) if (o > 0) land++;
+    return { ents: Game.s.buildings.filter(b => b.priv && b.ent).length, homes: st.housesBuilt || 0, land, permits: (Life.L.permitSeq || 0) };
+  },
   /** stop catching up: the town simply goes on from today */
   skip() {
     if (this.backlog <= 0) return;
@@ -95,6 +101,13 @@ const Away = {
     const pop = Life.livingCount - (this.pop0 || 0), nb = Game.s.buildings.filter(b => b.type !== 'road' && b.type !== 'path').length - (this.b0 || 0);
     const ran = this.total - (this.skipped || 0);
     const years = ran >= 24 ? `${Math.round(ran / 12)} years` : `${ran} months`;
+    // a news story of what the citizens did on their own while you were away
+    if (this.snap && ran > 0) {
+      const c = this.counts(), o = this.snap;
+      const parts = [`${c.ents - o.ents >= 0 ? '+' : ''}${c.ents - o.ents} businesses & factories`, `${c.homes - o.homes} homes built`, `${c.land - o.land >= 0 ? '+' : ''}${c.land - o.land} tiles of private land`, `${c.permits - o.permits} permit applications`, `${pop >= 0 ? '+' : ''}${pop} people`];
+      Life.addNews('away', `⏩ While you were away (${Life.dateStr(this.from)} → ${Life.dateStr(Life.month())}) the citizens kept building: ${parts.join(' · ')}.`, []);
+      this.snap = null;
+    }
     if (this.skipped) { const sk = this.skipped; this.skipped = 0; UI.toast(`Catch-up skipped: ${years} of town life ran, ${sk} months were left out. Life goes on from today.`, '⏭️'); }
     else UI.toast(`While you were away: ${years} of town life (${Life.dateStr(this.from)} → ${Life.dateStr(Life.month())}) · ${pop >= 0 ? '+' : ''}${pop} people · ${nb >= 0 ? '+' : ''}${nb} buildings`, '⏩');
     const note = document.getElementById('title-note');
@@ -143,3 +156,4 @@ window.Away = Away;
 Object.assign(UI.acts, {
   setAway(d) { Game.s.settings.away = d.k; Game.save(); Audio2.play('click'); UI.renderPanel(false); UI.toast(d.k === 'pause' ? 'The town pauses while the app is closed' : `Up to ${AWAY_LABEL[d.k]} of town life while you are away`, '⏳'); },
 });
+NEWS_ICON.away = '⏩';

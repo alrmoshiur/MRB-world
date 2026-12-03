@@ -4,6 +4,18 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.6: businesses stay in the family, homes and shops are renewed
+- **The town keeps growing while you are away:**
+  - Permits that only the government can decide (a state bank loan, government land, public works) are no longer waited for forever. Without a decision for 5 years (30 minutes) the citizen withdraws the application and makes other plans. In a 90-year test without a player, such permits used to pile up (38 at once, some waiting 27 years) and blocked their applicants. Now none waits longer than 5 years.
+  - After a catch-up the news reports what the citizens did on their own, e.g. *⏩ While you were away (Jan 2100 → Jan 2110) the citizens kept building: +24 businesses & factories · 31 homes built · +260 tiles of private land · 85 permit applications · +410 people.*
+- **13 new businesses and factories** for citizens to open (and the state to build):
+  - Businesses: a laundry & dry cleaners, a biryani house, a bank & microfinance office, a cyber café & gaming, a car garage & workshop, an optician, and a wedding & community hall.
+  - Factories: a plastic goods factory, a paper mill, a soft drinks bottling plant, a steel re-rolling mill, a cosmetics factory and a solar panel factory.
+  - New goods in the market: laundry, banking, vehicle repairs, plastic goods, paper, soft drinks and steel. The paper mill uses cotton, the bottling plant sugar, the biryani house rice and meat.
+- **Businesses are inherited by the eldest son:** when an owner dies, each business goes to the eldest living son; with no son to the eldest living daughter; with no living children to the state (a state enterprise on state land). The heir's name goes on the sign, and the business comes on top of the heir's share of the rest of the estate. The 🤝 history on the business panel shows it.
+- **Homes are rebuilt:** a family that has outgrown its house, or has done well, pulls the old house down and builds a bigger or more modern one on the same plot (a tin house becomes a duplex, a cottage a family home …) and pays for it. The family waits for it, staying with relatives.
+- **Old businesses are modernised:** after 10 years an owner may rebuild the business as a bigger, more modern one of the same sector (a grocery becomes a supermarket, a bazaar a shopping mall, a feed mill a dairy), or refurbish it with new machines and a new front (one size bigger, up to size 3). It closes for a few months while the work is done. The business panel lists it under 🛠️ Modernised.
+
 ## What's new in 10.5.1: no more waiting for the catch-up
 - **Fixed: the title screen waited for the whole catch-up.** "Tap to Play" stayed grey while the months you were away were simulated, because the game first saved every citizen again and that save had to share the phone with the catch-up. Now the town opens at once (under a second in a test with 1,600 citizens), the save runs a few seconds later, and the note says *You can play now!*
 - **The catch-up runs smoothly while you play:** each missed month is split into small pieces like a live month, the town is drawn a little less often while catching up (so it finishes about twice as fast), and the pieces are bundled so less time is lost in between.

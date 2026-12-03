@@ -488,6 +488,14 @@ Object.assign(Life, {
     L.permits = L.permits || [];
     const m = this.month();
     for (const a of L.permits) {
+      // a permit that waits for the government's decision is not waited for forever: after
+      // 5 years (30 minutes) without an answer the citizen withdraws it and makes other plans
+      if (a.st === 'pending' && m - a.m >= HELD_PATIENCE && this.heldPermit(a)) {
+        a.st = 'expired'; a.decided = m; a.why = 'No decision after 5 years: the citizen withdrew the application';
+        const who = this.get(a.by);
+        if (this.alive(who)) { this.addEv(who, `Withdrew the application for ${a.name}: no decision after 5 years`); this.addNews('permit', `${this.name(who)} stopped waiting for the government and withdrew the application for ${a.name}. ⌛`, [who.id]); }
+        continue;
+      }
       if (a.st === 'pending' && m - a.m >= AUTO_APPROVE_MONTHS && !this.heldPermit(a)) {
         const err = this.approve(a);
         a.auto = true;
