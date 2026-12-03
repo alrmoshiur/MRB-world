@@ -5,8 +5,8 @@
    • Settings › "Power use" chooses: 🔋 Battery saver, ⚖️ Balanced (the default)
      or ✨ Smooth. Balanced draws 30 pictures a second (60 while you touch the
      screen, so moving the map stays smooth) and 15 when nobody has touched the
-     phone for a minute or while a panel covers the town; the picture is drawn
-     at most at 1.5× resolution. Nothing is drawn behind the title screen.
+     phone for a minute or while a panel covers the town; the picture stays
+     sharp (2× resolution, never below 1.75×). Nothing is drawn behind the title screen.
    • Walkers and cars keep their real speed at the lower picture rate.
    • When drawing is slow on a phone, the resolution goes down a step by itself.
    • No sound work while the sound and music are off; the audio stops completely
@@ -17,9 +17,10 @@
 'use strict';
 
 const POWER_MODES = {
-  saver: { label: '🔋 Battery saver', fps: 20, touch: 30, idle: 10, dpr: 1, save: 20000 },
-  balanced: { label: '⚖️ Balanced', fps: 30, touch: 60, idle: 15, dpr: 1.5, save: 15000 },
-  smooth: { label: '✨ Smooth', fps: 60, touch: 60, idle: 30, dpr: 2, save: 5000 },
+  // dpr: sharpness (1 = one picture dot per screen point); low: the least it may drop to on a slow phone
+  saver: { label: '🔋 Battery saver', fps: 20, touch: 30, idle: 10, dpr: 1.5, low: 1.25, save: 20000 },
+  balanced: { label: '⚖️ Balanced', fps: 30, touch: 60, idle: 15, dpr: 2, low: 1.75, save: 15000 },
+  smooth: { label: '✨ Smooth', fps: 60, touch: 60, idle: 30, dpr: 3, low: 2, save: 5000 },
 };
 
 const Power = {
@@ -73,8 +74,11 @@ window.Power = Power;
     Power.cost = Power.cost ? Power.cost * 0.9 + dt * 0.1 : dt;
     if (ts - Power.costT > 4000) {
       Power.costT = ts;
-      // drawing takes too long: one step lower resolution
-      if (Power.cost > 24 && (this.dprCap || 2) > 1 && this.dpr > 1) { this.dprCap = Math.max(1, Math.min(this.dprCap || 2, this.dpr) - 0.25); this.resize(); Power.cost = 0; }
+      // drawing takes too long: a little less sharp, but never blurry (not below the mode's floor);
+      // when drawing is quick again, sharpness comes back
+      const c = Power.cfg(), cap = Math.min(this.dprCap || c.dpr, this.dpr);
+      if (Power.cost > 28 && cap > c.low) { this.dprCap = Math.max(c.low, cap - 0.25); this.resize(); Power.cost = 0; }
+      else if (Power.cost < 12 && (this.dprCap || c.dpr) < c.dpr && this.dpr < (window.devicePixelRatio || 1)) { this.dprCap = Math.min(c.dpr, (this.dprCap || c.dpr) + 0.25); this.resize(); Power.cost = 0; }
     }
     return r;
   };
@@ -109,7 +113,7 @@ window.Power = Power;
       const k = Power.key();
       const row = `<div class="setting" style="flex-wrap:wrap;gap:6px"><span>🔋 Power use (battery &amp; heat)</span>
         <span class="row wrap" style="gap:4px">${Object.keys(POWER_MODES).map(x => `<button class="btn btn-sm ${x === k ? 'btn-green' : 'btn-grey'}" data-act="setPower" data-k="${x}">${POWER_MODES[x].label}</button>`).join('')}</span>
-        <small class="muted" style="width:100%">Battery saver: fewer pictures per second and normal resolution, the phone stays cool. Smooth: the most fluid picture, uses the most battery.</small></div>`;
+        <small class="muted" style="width:100%">Battery saver: fewer pictures per second and a little less sharp, the phone stays cool. Smooth: the most fluid picture, uses the most battery.</small></div>`;
       return row + render(t);
     };
     this.renderPanel(false);

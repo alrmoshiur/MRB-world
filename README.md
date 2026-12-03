@@ -4,6 +4,13 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.7.1: sharp houses again
+- In big towns the houses looked blurry and pixelated. Drawing a large town takes longer, so 10.7 lowered the resolution step by step down to 1×, and on a sharp phone screen the picture was then stretched about 3.5 times. It also never went back up.
+- Now ⚖️ Balanced draws at 2× (as sharp as before 10.7) and never goes below 1.75×. 🔋 Battery saver uses 1.5× (never below 1.25×), and ✨ Smooth goes up to 3×.
+- When drawing is quick again, the sharpness comes back by itself.
+- The smaller copies of the building pictures are only used when zoomed far out (they made houses look soft at normal zoom).
+- The battery savings of 10.7 stay: 30 pictures a second instead of 60, slower behind panels and when idle, nothing behind the title screen or in the background.
+
 ## What's new in 10.7: gentle on the phone's battery
 The phone no longer gets hot and the battery lasts much longer. Measured on the same town (old version → new):
 the title screen used the whole processor (99%) → 3%; playing 99% → 46%; with a panel open 98% → 27%.

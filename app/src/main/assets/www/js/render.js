@@ -342,7 +342,7 @@ const Render = {
     if (alpha !== 1) ctx.globalAlpha = alpha;
     // use a half-resolution copy when zoomed out (less filtering work)
     let img = spr.canvas;
-    if (this.cam.zoom * this.dpr < 1.05) {
+    if (this.cam.zoom * this.dpr < 0.8) {   // only when zoomed far out: closer up it looked blurry
       if (!spr.half) {
         const h = document.createElement('canvas');
         h.width = Math.max(1, Math.ceil(spr.canvas.width / 2)); h.height = Math.max(1, Math.ceil(spr.canvas.height / 2));
