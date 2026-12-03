@@ -138,6 +138,9 @@ Object.assign(Life, {
         b.consM = m + 1;
       } else {
         b.type = type;
+        if (!nd.biz) { delete b.stock; delete b.reg; }      // the old shop shelves go with the old trade
+        else if (!b.stock) { b.stock = []; b.reg = 0; b.last = Date.now(); }
+        if (!RECIPES[type]) { delete b.queue; delete b.done; }
         e.name = this.bizNameFor(o, type);
         e.value = Math.round((e.value || 0) * 0.3 + cost);
         delete b.lvl; delete b.lvlM;

@@ -64,7 +64,7 @@ const MRB = {
     const loop = ts => { try { Render.frame(ts); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
 
-    setInterval(() => Game.save(), 5000);
+    setInterval(() => (window.Power ? Power.autosave() : Game.save()), 5000);
     setInterval(() => DB.saveLife(), 10000);
     setInterval(() => Cloud.sync(), 30000);
     setTimeout(() => Cloud.sync(), 4000);

@@ -691,8 +691,9 @@ const Game = {
   update() {
     const t = now();
     for (const b of this.s.buildings) {
-      if (b.queue) this.factoryTick(b, t);
-      else if (b.stock) this.bizTick(b, t);
+      const d = BUILDINGS[b.type];
+      if (b.queue) { if (RECIPES[b.type]) this.factoryTick(b, t); }
+      else if (b.stock && d && d.biz) this.bizTick(b, t);   // a modernised shop may have become another kind
     }
     this.treasuryTick(t);
   },

@@ -41,7 +41,7 @@ const CanvasGuard = {
 window.CanvasGuard = CanvasGuard;
 
 (function wireGuard() {
-  setInterval(() => { if (!document.hidden) CanvasGuard.check('check'); }, 4000);
+  setInterval(() => { if (!document.hidden) CanvasGuard.check('check'); }, 12000);
   // after the app was in the background, look again right away
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {

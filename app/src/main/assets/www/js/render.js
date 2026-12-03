@@ -224,7 +224,7 @@ const Render = {
 
   /* ---------- main draw ---------- */
   frame(ts) {
-    const dt = Math.min(0.05, (ts - (this.last || ts)) / 1000);
+    const dt = Math.min(0.12, (ts - (this.last || ts)) / 1000);   // up to 0.12 s: walkers keep their speed at a lower picture rate
     this.last = ts; this.t += dt;
     // adaptive quality: if frames are consistently slow, render at a lower resolution
     this.ema = this.ema === undefined ? dt : this.ema * 0.95 + dt * 0.05;
@@ -650,7 +650,7 @@ const Render = {
       else if (sts.includes('hungry')) { icon = ITEMS[ANIMALS[d.animal].feed].icon; dim = true; }
     } else if (d.biz) {
       if (b.reg >= Math.max(15, d.biz.cap * 0.15)) icon = '💰';
-      else if (!d.biz.tourism && !b.stock.length && b.reg < 1) { icon = '📦'; dim = true; }
+      else if (!d.biz.tourism && !(b.stock && b.stock.length) && (b.reg || 0) < 1) { icon = '📦'; dim = true; }
     } else if (d.cat === 'house' && Game.rentReady(b) && (!Life.ready || (b.rentPool || 0) >= 15)) icon = '💰';
     else if (d.cat === 'house' && b.forSale && Life.ready && !Life.residentsOf(b).length) { icon = '🏷️'; dim = true; }
     return { icon, ring, dim };

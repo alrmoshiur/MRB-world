@@ -4,6 +4,20 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.7: gentle on the phone's battery
+The phone no longer gets hot and the battery lasts much longer. Measured on the same town (old version → new):
+the title screen used the whole processor (99%) → 3%; playing 99% → 46%; with a panel open 98% → 27%.
+- **⚙️ Settings › 🔋 Power use** with three choices:
+  - **🔋 Battery saver**: 20 pictures a second (30 while you touch the screen), normal resolution. The phone stays cool.
+  - **⚖️ Balanced** (the default): 30 pictures a second, 60 while you move the map so it stays smooth, at most 1.5× resolution.
+  - **✨ Smooth**: 60 pictures a second at full resolution, like before. Uses the most battery.
+- The picture slows down by itself when nobody touched the phone for a minute or a panel (Registry, Permits, …) covers the town, and nothing is drawn behind the title screen. Walkers and cars keep their real speed at the lower picture rate.
+- If drawing is slow on a phone, the resolution goes down a step by itself.
+- **In the background nothing runs any more:** Android's WebView timers are paused a few seconds after you leave the app (after the town is saved). The missed months are caught up when you come back, as before.
+- No sound work while sound and music are off (the music engine used to play silent notes); the audio stops completely when both are off.
+- The town is saved every 15 s while playing instead of every 5 s (always when you leave the app), and the picture check runs every 12 s instead of 4 s.
+- Fixed: a shop that was modernised into another kind of business kept its old shelves and caused an error every frame.
+
 ## What's new in 10.6.1: the family race is easy to find
 - **🏆 Families button** next to 📋 Registry on the main screen: one tap opens the ranking of family lines.
 - In the Registry, the 🏆 Families tab now comes right after 👥 Citizens (it was the 7th tab and hidden off-screen on phones), and the tab row scrolls to show the open tab.

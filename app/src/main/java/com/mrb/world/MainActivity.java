@@ -8,6 +8,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
@@ -173,11 +175,20 @@ public class MainActivity extends Activity {
         if (hasFocus) hideSystemUi();
     }
 
+    // While the app is in the background the game's timers stop completely (no battery use);
+    // the town catches up on the missed months when the player comes back.
+    private final Handler sleepHandler = new Handler(Looper.getMainLooper());
+    private boolean paused = false;
+    private final Runnable sleepTimers = () -> { if (paused && webView != null) webView.pauseTimers(); };
+
     @Override
     protected void onPause() {
+        paused = true;
         if (webView != null) {
             webView.evaluateJavascript("window.MRB && MRB.onPause && MRB.onPause()", null);
             webView.onPause();
+            sleepHandler.removeCallbacks(sleepTimers);
+            sleepHandler.postDelayed(sleepTimers, 3000);   // give the save a moment to finish first
         }
         super.onPause();
     }
@@ -185,7 +196,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        paused = false;
+        sleepHandler.removeCallbacks(sleepTimers);
         if (webView != null) {
+            webView.resumeTimers();
             webView.onResume();
             webView.evaluateJavascript("window.MRB && MRB.onResume && MRB.onResume()", null);
         }
@@ -194,6 +208,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        sleepHandler.removeCallbacks(sleepTimers);
         if (webView != null) {
             webView.destroy();
             webView = null;
