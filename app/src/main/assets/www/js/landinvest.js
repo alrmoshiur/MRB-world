@@ -51,21 +51,24 @@ Object.assign(Life, {
     // investors take their profit when the price has gone up enough
     if (m % 3 === 0) {
       const a = Land.arr(), sale = Land.sale();
+      let listed = false;
       for (const p of this.living) {
         if (!(p.invTiles > 0) || m - (p.invM ?? 0) < 24 || p.plan) continue;
         const paidPerTile = (p.invPaid || 0) / p.invTiles / (1 + stamp);
         if (price < paidPerTile * 1.25 || R.rnd() > 0.3) continue;
         let n = 0;
         const lot = Math.max(4, Math.round(p.invTiles / 6));
-        for (let i = 0; i < a.length && n < lot; i++) {
+        for (const i of Land.tilesOwnedBy(p.id)) {          // only their own tiles, not the whole map
+          if (n >= lot) break;
           if (a[i] !== p.id || sale[i] || (Game.grid && Game.grid[i])) continue;
           sale[i] = Math.round(Land.statePrice(i % MAP, Math.floor(i / MAP)) * (1.25 + R.rnd() * 0.25)); n++;
         }
         if (!n) continue;
         p.invTiles = Math.max(0, p.invTiles - n); p.invPaid = Math.max(0, (p.invPaid || 0) * (p.invTiles / (p.invTiles + n)));
-        Land.ver++;
+        listed = true;
         this.addNews('landsale', `${this.name(p)} put ${n} tiles of investment land up for sale: land is worth ${Math.round((price / Math.max(1, paidPerTile) - 1) * 100)}% more than they paid. 🏷️`, [p.id]);
       }
+      if (listed) Land.ver++;
     }
   },
 });

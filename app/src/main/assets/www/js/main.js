@@ -38,6 +38,7 @@ const MRB = {
         try { const c = Cloud.cfg(); await Cloud.restore({ provider: c.provider, server: c.server, token: c.token, url: c.url, apiKey: c.apiKey, townId: c.townId }); } catch (e) { console.error(e); }
       }
       if (!Life.ready) { Game.s.life = null; this.founded = Life.init(); }
+      else if (window.Growth) { try { Growth.repairCalendar(); } catch (e) { console.error(e); } }
     } else {
       this.founded = Life.init();
     }

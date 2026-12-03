@@ -4,6 +4,17 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.10: towns stuck at about 4,000 people grow again
+Some towns kept about 4,000 people for many years while new streets and plots stayed empty, even after 10.9. The real cause:
+- **The town calendar was behind its own citizens.** The town (date, treasury, buildings) and the citizens are saved in two different places on the phone. In some towns the town's save was older than the citizens' save: the date and the "next citizen number" went back in time.
+  - Every new baby then got the number of a citizen who already lived, and **replaced that person**. Births happened, but the town never got bigger, and families, homes and businesses lost their owners.
+  - Now, when the town opens, it checks every citizen: the next number is set after the highest one in use, and if citizens have lived later than the town's date, the date moves forward to match. A news item says "Town calendar repaired". **Your town's date may jump forward a few years: that is the repair, not a bug.**
+  - A new citizen can never take the number of someone who already lives.
+  - People already lost cannot come back, but from now on the town grows again.
+- **Land price:** the state price of land went up with every forest you bought, so after many expansions families could not afford a plot. Now it depends on happiness, the size of the town and how much free land there is, and expansions only raise it a little. Families' asking prices follow the market (at most 30% above the state price).
+- Fewer slowdowns in big towns: investors check only their own land, and births slow down only when homes are really short.
+- **⚙️ Settings › 🩺 Town growth check** shows births, deaths, homes, free plots, land prices and why families could not find a home. If your town still does not grow, send a screenshot of it.
+
 ## What's new in 10.9: the town grows again (up to 20,000 people)
 Big towns stopped growing at about 4,000 people, and large areas with streets stayed empty. Three causes:
 - **Government land could not be built on.** Forest bought with "Buy as government land" (with its streets) could only be sold to a family through a Permits request: at most 3 at a time, one every 3 months, never decided without you. In a test, 4 such forests stayed completely empty for 3 years while 700+ families who could afford a plot found none.
