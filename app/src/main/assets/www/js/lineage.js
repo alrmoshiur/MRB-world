@@ -100,6 +100,7 @@ Object.assign(Life, {
       const d = BUILDINGS[b.type];
       total += (b.ent ? b.ent.value : b.value) || d.cost * 3; nb++;
       // homes become state rental homes (whoever lives there may stay and pay rent); businesses become state enterprises
+      if (b.ent && window.Company) Company.dissolve(b, null, 'estate');
       delete b.owner; delete b.priv; delete b.ent; delete b.lvl; delete b.rental; b.forSale = 0;
       for (let y = b.gy; y < b.gy + d.h; y++) for (let x = b.gx; x < b.gx + d.w; x++) { const i = y * MAP + x; a[i] = GOV_LAND; delete sale[i]; }
     }

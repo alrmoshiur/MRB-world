@@ -274,7 +274,7 @@ Object.assign(Life, {
         if (gross > 0) {
           const b = p.job === 'farm' || p.job === 'self' ? null : this.bmap.get(p.job);
           const priv = !!(b && b.priv) || p.job === 'self';
-          const paid = priv ? gross : Gov.spend('salaries', gross, true, Gov.dept(b ? b.type : 'field'));
+          const paid = priv ? (b && b.ent ? Company.payWage(b, gross) : (MoneyBook.flow('wagesOther', gross), gross)) : Gov.spend('salaries', gross, true, Gov.dept(b ? b.type : 'field'));
           if (!priv && paid < gross * 0.98) {
             Gov.g.unpaidNow = (Gov.g.unpaidNow || 0) + 1;
             // people do not keep working for nothing: after two unpaid months they quit
@@ -293,7 +293,7 @@ Object.assign(Life, {
       // state benefits
       if (a < 216 && r.child) payer.bal += Gov.spend('child', r.child);
       if (a >= LIFE.RETIRE * 12 && r.pension) { const x = Gov.spend('pension', r.pension); p.bal += x; p.ben = (p.ben || 0) + x; }
-      if (p.bal > 0) p.bal *= 1 + LIFE.INTEREST;
+      if (p.bal > 0) { const it = p.bal * LIFE.INTEREST; p.bal += it; MoneyBook.flow('interest', it); }
     }
     // houses: property tax, rent to landlords or to the state
     const propRate = Gov.rate('property');

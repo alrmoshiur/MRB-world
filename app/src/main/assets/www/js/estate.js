@@ -65,7 +65,7 @@ Object.assign(Life, {
     if (!heirs.length) {
       // nobody left: the estate goes to the state
       if (money > 0) { Gov.collect('estate', money, 'No heirs'); this.addLedger('estate', p.id, 'town', money, `Estate of ${this.name(p)} (no heirs) → treasury`); }
-      for (const b of buildings) { b.owner = null; b.priv = false; if (b.ent) { delete b.ent; b.closed = true; } Land.transfer(b, 0); }
+      for (const b of buildings) { if (b.ent && window.Company) Company.dissolve(b, null, 'estate'); b.owner = null; b.priv = false; if (b.ent) { delete b.ent; b.closed = true; } Land.transfer(b, 0); }
       for (const i of tiles) { a[i] = 0; delete sale[i]; }
       p.bal = 0; Land.ver++;
       if (total > 1) this.addNews('estate', `${this.name(p)} left no family. The estate (${tk(total)}) went to the state. 🏛️`, [p.id]);

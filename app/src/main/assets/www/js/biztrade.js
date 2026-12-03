@@ -1,7 +1,7 @@
 /* MRB World — businesses and factories are bought and sold freely.
-   • No permit is needed: any citizen may buy any business or factory from any
-     other citizen. A buyer with savings makes an offer above its value; the
-     owner accepts or turns it down (older owners, owners who lose money or
+   • Any citizen may buy any business or factory from any other citizen, with
+     the government's permission (see company.js). A buyer with savings makes
+     an offer above its value; the owner accepts or turns it down (older owners, owners who lose money or
      need cash, and owners of several businesses sell more readily; a bigger
      premium persuades more). Only the stamp duty goes to the treasury.
    • A business bought from another family line takes the buyer's line:
@@ -47,7 +47,7 @@ Object.assign(Life, {
     this.touch(buyer);
     const other = oldLine && oldLine !== buyer.ln ? ` from the ${oldLine} family` : '';
     this.addEv(buyer, `Bought ${oldName}${other} for ${tk(price)} (+ ${tk(stamp)} stamp duty). It is now ${e.name}`);
-    this.addNews('bizsale', `${this.name(buyer)} bought ${oldName}${other} for ${tk(price)}${how === 'deal' ? ', no permit needed' : ''}. It now belongs to the ${buyer.ln} family as ${e.name}. 🤝`, [buyer.id].concat(o ? [o.id] : []));
+    this.addNews('bizsale', `${this.name(buyer)} bought ${oldName}${other} for ${tk(price)}${how === 'deal' ? ' after accepting an offer' : ''}, with the government's permission. It now belongs to the ${buyer.ln} family as ${e.name}. 🤝`, [buyer.id].concat(o ? [o.id] : []));
     if (this._boV !== undefined) this._boV++; else this._boV = 1;
     this.buildIndex();
   },

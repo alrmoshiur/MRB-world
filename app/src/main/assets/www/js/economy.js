@@ -185,7 +185,7 @@ const Market = {
       if (rest > 1e-6 && this.canImport(g) && !localOnly) {
         const ip = this.importPrice(g) * (1 + duty);
         const afford = Math.min(rest, payer.can() / ip);
-        if (afford > 0) { st[g].imp += afford; got += afford; paid += afford * ip; payer.pay(afford * ip); Gov.collect('duty', afford * this.importPrice(g) * duty); }
+        if (afford > 0) { st[g].imp += afford; got += afford; paid += afford * ip; payer.pay(afford * ip); Gov.collect('duty', afford * this.importPrice(g) * duty); MoneyBook.flow('import', -afford * this.importPrice(g)); }
       }
       st[g].dem += q;
       st[g].unmet += q - got;
@@ -266,6 +266,8 @@ const Market = {
       const labour = cons * 0.45;
       for (const p of builders) { const x = labour / builders.length; p.bal += x; p.incY += x; p.earned += x; p.selfInc = x; }
       m.labourPer = builders.length ? labour / builders.length : labour;
+      // the rest pays for materials, tools and machines bought from outside the town
+      MoneyBook.flow('materials', -(cons - (cons * 0.3 - pool.left) - (builders.length ? labour : 0)));
     } else m.labourPer = 0;
     /* 3) households buy what they need: food first */
     const L = Life;
@@ -319,11 +321,14 @@ const Market = {
       const s = st[g];
       const keep = GOODS[g].perish >= 1 ? 0 : (s.dem - s.imp) * 1.0 + 0;
       const surplus = Math.max(0, stock[g] - Math.max(keep, s.dem * 0.6));
-      if (surplus > 0 && !GOODS[g].svc) { s.exp = surplus; s.rev += surplus * this.exportPrice(g); stock[g] -= surplus; }
+      if (surplus > 0 && !GOODS[g].svc) { s.exp = surplus; s.rev += surplus * this.exportPrice(g); stock[g] -= surplus; MoneyBook.flow('export', surplus * this.exportPrice(g)); }
       if (GOODS[g].svc) { s.unsold = stock[g]; stock[g] = 0; }
+      // goods sold from last month's stock when nobody made any this month: the town's warehouses get the money
+      if (s.rev > 0 && !s.by.size) Gov.collect('enterprise', s.rev);
       if (s.rev > 0 && s.by.size) {
-        let tot = 0; for (const v of s.by.values()) tot += v;
-        for (const [pr, units] of s.by) this.credit(pr, s.rev * units / tot);
+        // rivals compete: better businesses (quality, name) win more of the customers' money for the same goods
+        let tot = 0; for (const [pr, v] of s.by) tot += v * (pr.appeal = this.appeal(pr));
+        for (const [pr, units] of s.by) { const x = s.rev * units * pr.appeal / tot; this.credit(pr, x); if (pr.b) this.marketShare(pr.b, g, x, s.rev); }
       }
       // prices: shortages push them up towards the import price, gluts down towards the export price
       const D = Math.max(s.dem, 1e-6), S = s.made + (s.sold > s.made ? s.sold - s.made : 0);
@@ -333,8 +338,8 @@ const Market = {
         short: s.dem > 0 ? Math.min(1, (s.imp + s.nosup) / s.dem) : 0, p: +m.p[g].toFixed(2) };
     }
     // the trade depot earns a small fee on everything that crosses the border
-    if (this._trade) { let v = 0; for (const g in GOODS) v += (st[g].exp + st[g].imp) * GOODS[g].p * 0.04; const b = Game.s.buildings.find(x => x.type === 'orders'); this.creditB(b, v); }
-    if (barn) { let v = 0; for (const g in GOODS) v += stock[g] * GOODS[g].p * 0.02; const b = Game.s.buildings.find(x => x.type === 'barn'); this.creditB(b, v); }
+    if (this._trade) { let v = 0; for (const g in GOODS) v += (st[g].exp + st[g].imp) * GOODS[g].p * 0.04; const b = Game.s.buildings.find(x => x.type === 'orders'); if (b) { this.creditB(b, v); MoneyBook.flow('fees', v); } }
+    if (barn) { let v = 0; for (const g in GOODS) v += stock[g] * GOODS[g].p * 0.02; const b = Game.s.buildings.find(x => x.type === 'barn'); if (b) { this.creditB(b, v); MoneyBook.flow('fees', v); } }
     m.fed = fedN ? fedSum / fedN : 1;
     m.prods = prods.length;
     const imp = Object.keys(GOODS).reduce((a, g) => a + st[g].imp * this.importPrice(g), 0), exp = Object.keys(GOODS).reduce((a, g) => a + st[g].exp * this.exportPrice(g), 0);
@@ -584,7 +589,7 @@ Object.assign(Life, {
     for (const p of this.living) {
       this.ensureTraits(p);
       if (this.ageM(p) < 216) continue;
-      if (p.car) p.bal = Math.max(0, p.bal - VEHICLES[p.car.m].upkeep);
+      if (p.car) { const b0 = p.bal; p.bal = Math.max(0, p.bal - VEHICLES[p.car.m].upkeep); MoneyBook.flow('cars', p.bal - b0); }     // fuel and repairs
       if (roads >= 8 && !saving.has(p.id) && this.ageM(p) >= 240 && (p.job || this.ownsBusiness(p)) && (p.fed ?? 1) > 0.9 && R.rnd() < 0.04) {
         const thrift = p.tr[1] / 100;
         const budget = p.bal * (0.25 + (1 - thrift) * 0.25);
@@ -594,6 +599,7 @@ Object.assign(Life, {
           const v = VEHICLES[pick];
           p.bal -= v.price * (1 + vat + Gov.rate('duty'));
           Gov.collect('vat', v.price * vat, 'Cars'); Gov.collect('duty', v.price * Gov.rate('duty'), 'Cars');
+          MoneyBook.flow('cars', -v.price);              // cars are made in other towns
           const first = !p.car;
           p.car = { m: pick, y: m, c: R.pick(CAR_COLORS) };
           this.addEv(p, `Bought a ${v.name} for ${tk(v.price)} 🚗`);
@@ -630,28 +636,29 @@ Object.assign(Life, {
         continue;
       }
       const owner = this.get(b.owner);
-      const staff = (this.workers.get(b.id) || []).filter(w => w.id !== b.owner);
-      const wages = staff.reduce((a, w) => a + this.wageFor(w) / 12, 0);
+      // wages were paid from the company's account on payday (see Life.economy)
+      const wages = b.mwage || 0; b.mwage = 0;
       const upkeep = BUILDINGS[b.type].cost * 0.004;
       const rev = b.mrev || 0, inputs = b.mcost || 0;
       const profit = rev - wages - inputs - upkeep;
       const tax = Math.max(0, profit) * Gov.rate('business');
       Gov.collect('business', tax);
       Market.construction(upkeep * 0.5);
+      MoneyBook.flow('materials', -upkeep * 0.5);          // spare parts from outside
       const e = b.ent;
       e.revY = (e.revY || 0) + rev; e.profY = (e.profY || 0) + profit - tax; e.costY = (e.costY || 0) + inputs + wages;
       b.mrev = 0; b.mcost = 0;
       if (this.alive(owner)) {
-        owner.bal += profit - tax;
-        if (profit > 0) { owner.incY = (owner.incY || 0) + profit - tax; owner.earned += profit - tax; }
         owner.tax += tax;
-        if (owner.bal < 0) { e.loss = (e.loss || 0) + 1; owner.bal = 0; } else if (profit > 0) e.loss = 0;
+        // the company's own account takes the profit (or the loss); the owner and shareholders are paid from it
+        Company.settle(b, owner, profit - tax, wages);
       }
       e.lastProf = Math.round((profit - tax) * 100) / 100;
       if (m % 12 === 0) { e.rev = Math.round(e.revY); e.prof = Math.round(e.profY); e.cost = Math.round(e.costY); e.revY = 0; e.profY = 0; e.costY = 0; e.value = Math.round(Math.max(BUILDINGS[b.type].cost * 3, e.invest * 0.6 + Math.max(0, e.prof) * 4)); }
       if ((e.loss || 0) >= 6 || !this.alive(owner)) {
         if (this.alive(owner)) this.addEv(owner, `${e.name} went bankrupt`);
         this.addNews('bankrupt', `${e.name} went bankrupt: sales did not cover wages and costs. The building now stands empty. 🏚️`, owner ? [owner.id] : []);
+        Company.dissolve(b, this.alive(owner) ? owner : null, 'estate');
         b.priv = false; b.owner = null; delete b.ent; b.closed = true;
         for (const w of this.workers.get(b.id) || []) { w.job = null; this.addEv(w, 'Lost the job: the business closed'); }
         Land.transfer(b, 0);

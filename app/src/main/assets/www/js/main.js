@@ -43,6 +43,7 @@ const MRB = {
       this.founded = Life.init();
     }
 
+    if (window.MoneyBook) MoneyBook.restart();
     Render.init(canvas);
     World.init();
     Input.init(canvas);

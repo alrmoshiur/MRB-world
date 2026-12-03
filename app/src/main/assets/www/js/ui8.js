@@ -173,6 +173,7 @@ Object.assign(UI.acts, {
       return h.replace(/<button class="btn btn-sm btn-red" data-act="permitNo" data-id="(\d+)">Reject<\/button>/g, (m, id) => {
         const a = (Game.s.life.permits || []).find(x => x.id === +id);
         if (!a || a.kind === 'public' || a.kind === 'landbuy') return m;
+        if (a.kind === 'bizsale') { const b = Life.bmap.get(a.bid); return b && b.ent ? `<button class="btn btn-sm btn-purple ${Game.s.coins < a.price ? 'disabled' : ''}" data-act="bizStateBuy" data-id="${b.id}">🏛️ State buys ${tkS(a.price)}</button>` + m : m; }
         return `<button class="btn btn-sm btn-purple" data-act="permitState" data-id="${id}">🏛️ State builds ${tkS(Gov.stateBuildCost(a))}</button>` + m;
       });
     };

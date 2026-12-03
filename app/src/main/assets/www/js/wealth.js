@@ -1,8 +1,9 @@
 /* MRB World — who is rich and who is poor, counted properly.
    • Net worth = cash + government bonds + every tile of land owned (at its
      location's market price, also the land under one's buildings) + homes (what
-     it would cost to build them today, less wear) + businesses (their value) +
-     a vehicle − bank loans.
+     it would cost to build them today, less wear) + businesses (their value
+     and the capital in their account, the owner's part of a listed company) +
+     shares at today's price + a vehicle − bank loans.
    • The class is decided per household: the couple's net worth and yearly
      income, shared over the family (children count less than adults), compared
      with the price of a simple family home with its land. So a town that gets
@@ -32,13 +33,14 @@ Object.assign(Life, {
     let homes = 0, biz = 0;
     for (const b of this.ownedIndex().get(p.id) || []) {
       const d = BUILDINGS[b.type];
-      if (b.priv && b.ent) biz += b.ent.value || 0;
+      if (b.priv && b.ent) biz += window.Company ? Company.worth(b) * (window.Stocks ? Stocks.ownerFrac(b) : 1) : b.ent.value || 0;
       else if (d.cat === 'house') homes += this.buildCost(b.type) * (b.cons !== undefined ? 0.5 : 0.85);
       else homes += (b.value || d.cost * 3) * 0.85;
     }
     const vehicle = p.car && VEHICLES[p.car.m] ? VEHICLES[p.car.m].price * 0.5 : 0;
-    const a = { cash: p.bal || 0, bonds: p.bond || 0, land, homes, biz, vehicle, debt: p.loan || 0 };
-    a.net = a.cash + a.bonds + a.land + a.homes + a.biz + a.vehicle - a.debt;
+    const shares = p.stk && window.Stocks ? Stocks.valueOf(p) : 0;
+    const a = { cash: p.bal || 0, bonds: p.bond || 0, land, homes, biz, shares, vehicle, debt: p.loan || 0 };
+    a.net = a.cash + a.bonds + a.land + a.homes + a.biz + a.shares + a.vehicle - a.debt;
     ASSET_CACHE.set(p, { a, m, v: Land.ver });
     return a;
   },
@@ -100,7 +102,7 @@ Object.assign(Life, {
     const row = (k, v, neg) => v ? `<div class="frow"><span>${k}</span><b${neg ? ' style="color:#c0392b"' : ''}>${neg ? '−' : ''}${tk(Math.abs(v))}</b></div>` : '';
     const next = (p.cls ?? 0) < 4 ? CLASS_LIMITS[p.cls ?? 0] : null;
     const card = `<div class="section-title">🧮 Why ${esc(p.fn)} is ${c.name.toLowerCase()}</div><div class="card" style="text-align:left;align-items:stretch">
-      ${row('🏦 Government bonds', a.bonds)}${row('📉 Bank loan', a.debt, true)}
+      ${row('🏦 Government bonds', a.bonds)}${row('📈 Shares', a.shares)}${row('📉 Bank loan', a.debt, true)}
       <div class="frow"><span>Net worth</span><b>${tk(a.net)}</b></div>
       ${spouse ? `<div class="frow"><span>Household with ${esc(spouse.fn)}</span><b>${tk(hh)}</b></div>` : ''}
       <div class="frow"><span>Household income last year</span><b>${tk(Math.max(0, p.inc || 0) + (spouse ? Math.max(0, spouse.inc || 0) : 0))}</b></div>
