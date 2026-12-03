@@ -13,6 +13,7 @@
      retire earlier. People with children look for better pay most of all:
      raising children and earning more are everyone's main goals. */
 'use strict';
+const ASSET_CACHE = new WeakMap();
 
 const CLASS_LIMITS = [0.45, 1.4, 4, 12];      // standing in "family homes": poor < 0.45 ≤ working < 1.4 ≤ middle < 4 ≤ upper < 12 ≤ rich
 const RETIRE_AGE = [72, 69, 65, 62, 60];        // by class: the poor work longer
@@ -23,7 +24,9 @@ Object.assign(Life, {
   /** everything a person owns, valued today */
   assets(p) {
     const m = this.month();
-    if (p._as && p._asM === m && p._asV === Land.ver) return p._as;
+    // the cache is kept beside the person, not in the saved record
+    const c0 = ASSET_CACHE.get(p);
+    if (c0 && c0.m === m && c0.v === Land.ver) return c0.a;
     let land = 0;
     for (const i of Land.tilesOwnedBy(p.id)) land += Land.statePrice(i % MAP, (i / MAP) | 0);
     let homes = 0, biz = 0;
@@ -36,7 +39,7 @@ Object.assign(Life, {
     const vehicle = p.car && VEHICLES[p.car.m] ? VEHICLES[p.car.m].price * 0.5 : 0;
     const a = { cash: p.bal || 0, bonds: p.bond || 0, land, homes, biz, vehicle, debt: p.loan || 0 };
     a.net = a.cash + a.bonds + a.land + a.homes + a.biz + a.vehicle - a.debt;
-    p._as = a; p._asM = m; p._asV = Land.ver;
+    ASSET_CACHE.set(p, { a, m, v: Land.ver });
     return a;
   },
   ownedIndex() {

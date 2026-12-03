@@ -135,7 +135,7 @@ const Life = {
 
   addEv(p, text) {
     p.ev.push([this.month(), text]);
-    if (p.ev.length > 40) p.ev.splice(1, p.ev.length - 40);
+    if (p.ev.length > LIFE_EV_KEEP) p.ev.splice(1, p.ev.length - LIFE_EV_KEEP);   // the birth and the latest events
     this.touch(p);
   },
   addNews(t, txt, ids = []) {
@@ -725,6 +725,7 @@ const Life = {
       men, women: liv.length - men, dead: this.people.size - liv.length };
   },
 };
+const LIFE_EV_KEEP = 21;
 function L_inc(k) { Game.s.life.stats[k] = (Game.s.life.stats[k] || 0) + 1; if (Game.s.life.year[k] !== undefined) Game.s.life.year[k]++; }
 
 /* ---------- integrate with the rest of the game ---------- */

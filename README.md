@@ -4,6 +4,22 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.9: the town grows again (up to 20,000 people)
+Big towns stopped growing at about 4,000 people, and large areas with streets stayed empty. Three causes:
+- **Government land could not be built on.** Forest bought with "Buy as government land" (with its streets) could only be sold to a family through a Permits request: at most 3 at a time, one every 3 months, never decided without you. In a test, 4 such forests stayed completely empty for 3 years while 700+ families who could afford a plot found none.
+  - Now (⚙️ Settings › 🏛️ Government land › 🤖 Automatic, the default) the government keeps some of its plots beside a road on the market at the market price, nearest to the town hall first, more as the town grows. Families, businesses and investors buy them like other land; the money goes to the treasury. Same test: 21 homes and 3 businesses in 3 years.
+  - ✋ "I decide each plot" brings back the old way (each plot is a request in Permits).
+- **Landlords built only one block of flats for the whole town every 18 months.** Now rich citizens build rental blocks (apartments, high-rises, condos) as often as the town needs them.
+- **The population was capped at 4,000.** The limit is now 20,000.
+And to keep it going:
+- When there is no land left, the government opens the nearest forest itself, with streets (only with money to spare in the treasury).
+- With no free land, old small rental and state houses are rebuilt as blocks of flats on the same plot.
+- Fewer babies are born while homes are badly overcrowded, so the town grows together with its houses.
+- In a 40-year test without a player: 3,765 → 20,000 people in about 33 years, with homes for everyone (25,000 places).
+**Lighter on the phone in a big town:**
+- Three parts of the monthly simulation did work for every person × every person (or every building): who farms which state land, family land, and how many workplaces make a good. They are now worked out once a month. A month of a 20,000-person town took 2.6 s on the test computer, now under 1 s.
+- Each citizen's life story keeps the birth and the latest 20 events (it was 40), and a calculated value is no longer saved with every citizen: the saved town is about 22% smaller.
+
 ## What's new in 10.8: the phone stays cool, even in a big town
 - Measured in a town of 4,000 people: the simulation itself (people, businesses, the market) is only about 10% of the phone's work. Drawing the town is about 90%. So the heat came from drawing, and running the town on a server would not have helped (the phone still has to draw it, and the game would stop working without internet).
 - **The still picture:** ground, roads, buildings, trees, the sea and the night lights hardly change from one moment to the next, but they were drawn again 30–60 times every second. Now, while you are not moving the map, they are drawn about 4 times a second (Battery saver: 2) into a ready picture. Every other frame copies that picture and draws only what moves on top: walkers, cars, workers, rickshaws, birds, clouds, rain. At night the moving people are darkened like the town under them.

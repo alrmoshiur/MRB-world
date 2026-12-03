@@ -402,6 +402,22 @@ const Market = {
     return opp > 0 ? opp * w : opp;
   },
   /* how many workers a workplace can keep busy: enough to supply its customers */
+  /** how many workplaces make a good (counted once a month for all of them, not per workplace) */
+  sellerCount(type, main) {
+    const key = `${Life.month()}|${Game.s.buildings.length}`;
+    if (this._sk !== key) {
+      this._sk = key; const byType = new Map(), byGood = new Map();
+      for (const x of Game.s.buildings) {
+        byType.set(x.type, (byType.get(x.type) || 0) + 1);
+        const R1 = RECIPE[x.type];
+        if (R1 && R1.out) for (const g in R1.out) byGood.set(g, (byGood.get(g) || 0) + 1);
+      }
+      this._sT = byType; this._sG = byGood;
+    }
+    // same count as before: this type, or any workplace whose recipe makes the good
+    const t = this._sT.get(type) || 0, g = this._sG.get(main) || 0;
+    return RECIPE[type] && RECIPE[type].out && RECIPE[type].out[main] ? g : t + g;
+  },
   laborDemand(slot) {
     const type = slot.type, m = this.m;
     if (type === 'field' || type === 'farmplot') return slot.n;            // food can always be sold
@@ -416,7 +432,7 @@ const Market = {
     let inCost = 0; for (const g in R0.in || {}) inCost += R0.in[g] * GOODS[g].p;
     const perWorker = PRODUCTIVITY * this.wageM(type) / Math.max(0.3 * outVal, outVal - inCost);
     const last = m.last[main];
-    const sellers = Math.max(1, Game.s.buildings.filter(x => x.type === type || (RECIPE[x.type] && RECIPE[x.type].out && RECIPE[x.type].out[main])).length);
+    const sellers = Math.max(1, this.sellerCount(type, main));
     const dem = (last ? last.dem : 6) * 1.25 / sellers;
     let units = dem;
     let localIn = 0; for (const g in R0.in || {}) localIn += R0.in[g] * m.p[g];
@@ -502,14 +518,25 @@ Object.assign(Life, {
 /* ================= state land lease (khas land): the landless may farm unused state land ================= */
 const Lease = {
   map() { return Game.s.lease || (Game.s.lease = {}); },
-  tilesOf(pid) { const out = []; const l = this.map(); for (const k in l) if (l[k] === pid) out.push(+k); return out; },
-  release(pid) { const l = this.map(); for (const k in l) if (l[k] === pid) delete l[k]; },
+  /** who farms which tiles: worked out once (per month, or after a change), not once per person */
+  idx() {
+    const key = `${Life.month()}|${this.ver || 0}`;
+    if (this._ik !== key) {
+      this._ik = key; const m = new Map(), l = this.map();
+      for (const k in l) { const id = l[k]; let t = m.get(id); if (!t) m.set(id, t = []); t.push(+k); }
+      this._idx = m;
+    }
+    return this._idx;
+  },
+  tilesOf(pid) { return (this.idx().get(pid) || []).slice(); },
+  release(pid) { const l = this.map(); for (const k of this.tilesOf(pid)) delete l[k]; if (this._idx) this._idx.delete(pid); },
   clean() {
     const l = this.map();
     for (const k in l) {
       const p = Life.get(l[k]), x = k % MAP, y = Math.floor(k / MAP);
       if (!Life.alive(p) || p.job !== 'self' || p.self !== 'farmer' || Land.owner(x, y) || Game.at(x, y)) delete l[k];
     }
+    this.ver = (this.ver || 0) + 1;
   },
   /** give a farmer two tiles of empty state land near home (returns how many tiles they farm) */
   get(p) {
@@ -531,11 +558,17 @@ const Lease = {
       }
     }
     if (!this._free.length) return have.length;
-    const cands = [];
-    for (const i of this._free) if (!l[i]) cands.push([i, Math.hypot(i % MAP - cx, ((i / MAP) | 0) - cy)]);
-    cands.sort((a, b) => a[1] - b[1]);
-    for (const [i] of cands.slice(0, 2 - have.length)) l[i] = p.id;
-    return this.tilesOf(p.id).length;
+    // the nearest free tiles (one pass, no sorting of the whole list)
+    const want = 2 - have.length, best = [];
+    for (const i of this._free) {
+      if (l[i]) continue;
+      const dx = i % MAP - cx, dy = ((i / MAP) | 0) - cy, d = dx * dx + dy * dy;
+      if (best.length < want) { best.push([i, d]); best.sort((a, b) => a[1] - b[1]); }
+      else if (d < best[best.length - 1][1]) { best[best.length - 1] = [i, d]; best.sort((a, b) => a[1] - b[1]); }
+    }
+    for (const [i] of best) l[i] = p.id;
+    if (best.length) { const ix = this.idx(); const t = ix.get(p.id) || []; for (const [i] of best) t.push(i); ix.set(p.id, t); }
+    return have.length + best.length;
   },
 };
 window.Lease = Lease;
@@ -637,7 +670,8 @@ Object.assign(Life, {
     const inc = {}, cnt = {};
     for (const p of this.living) if (p.job === 'self' && p.selfInc != null) { inc[p.self] = (inc[p.self] || 0) + p.selfInc - (p.selfCost || 0); cnt[p.self] = (cnt[p.self] || 0) + 1; }
     const avg = k => cnt[k] ? inc[k] / cnt[k] : { builder: 40, farmer: 45, tailor: 30, vendor: 32, rickshaw: 32, tea: 32 }[k];
-    const famLand = p => { let t = 0; for (const id of Land.famIds(p)) { const h = Land.counts().get(id); if (h) t += h.vacant; } return t; };
+    const lc = Land.counts();
+    const famLand = p => { let t = 0; for (const id of [p.id, p.spouse, p.father, p.mother]) { if (!id) continue; const h = lc.get(id); if (h) t += h.vacant; } return t; };
     const sites = Game.s.buildings.filter(b => b.cons !== undefined && b.type !== 'road' && b.type !== 'path');
     let builderSlots = Math.ceil((mk.consHist || 0) * 0.45 / 40);
     for (const p of adults) {
