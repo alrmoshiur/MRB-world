@@ -4,6 +4,16 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.12: businesses rise and fall; the state auctions its businesses
+- **Every business has ups and downs.** Each business (private or state) has a good name with its customers, and it changes by itself every month:
+  - growing sales bring more customers (word of mouth); falling sales drive them away;
+  - jobs the market needs that nobody takes mean long queues and worse service;
+  - a capable, hard-working owner runs a business better than a careless one; a child who inherited a business has nobody to run it well;
+  - old machines and an old shop wear out until the business is modernised;
+  - luck: a master craftsman joins, something new sells well, customers praise it, a big order comes from another town — or the machines break down (repairs cost money), the staff quarrel, customers complain, a bad batch is thrown away, a good supplier is lost. A well-run, well-staffed business has more good luck.
+  - The good name and quality decide how much a business sells against its rivals. A business in decline sells less, loses money, uses up its capital and in the end is sold or goes bankrupt. Its panel shows **📈 Growing / ➖ Steady / 📉 In decline**, why, a sales chart and what happened to it.
+- **State auctions.** On the panel of any state business, factory or farm (also a closed one): **🔨 Auction it to citizens** with a lowest price (50%, 75%, 100% or 125% of its value). For 2 minutes citizens with savings bid against each other; the highest bid at or above the lowest price buys it from the state (money to the treasury, stamp duty on top) and runs it under the family name. You can also sell at once to the highest bidder, or stop the auction. The 📝 Permits Office lists all auctions. In a test a state business worth ৳21 lakh sold at auction for ৳33 lakh after 12 bids.
+
 ## What's new in 10.11: companies, a stock exchange, family lines and a money book
 - **Businesses pass down the family line.** When an owner dies the business keeps running under the eldest son; with no son the only (or eldest) daughter; then a grandson; with no children the nearest relative: the widow, a brother, a brother's son, a sister, a sister's son, a parent, an uncle or a cousin on the father's side. Only a business whose owner left no family at all goes to the state.
 - **Companies want to grow.** Every private business has its own account (its capital). Wages are paid from it on payday; sales come in; each month part of the profit is paid to the owner and the rest stays in the company (thrifty owners keep more). A loss is paid from the capital first, then from the owner's savings. Companies invest their capital in quality, rebuild bigger and more modern, and open branches ("Rah Bhuiyan Bakery 2").

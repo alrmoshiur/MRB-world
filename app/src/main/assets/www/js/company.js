@@ -43,7 +43,7 @@ const Company = {
     if (!e) return 1;
     const years = Math.max(0, (Life.month() - (e.founded || 0)) / 12);
     const brand = 1 + Math.min(0.12, years * 0.01);
-    return R.clamp((e.q || 1) * brand, COMPANY.Q_MIN, 2);
+    return R.clamp((e.q || 1) * brand * (b.rep || 1), 0.4, 2.4);
   },
 
   /** the month's result goes into the company; the owner (and shareholders) are paid from it */
@@ -164,7 +164,7 @@ const Company = {
       const [id, sh] = best[g];
       if (lead[g] && lead[g] !== id && sh > 0.2 && n < 2) {
         const b = Life.bmap.get(id), old = Life.bmap.get(lead[g]);
-        if (b && b.ent && old && old.ent) { n++; Life.addNews('compete', `🥊 ${b.ent.name} overtook ${old.ent.name}: it now sells the most ${GOODS[g].n.toLowerCase()} in town (${Math.round(sh * 100)}% of sales).`, [b.owner].filter(Boolean)); }
+        if (b && b.ent && old && old.ent && old.ent.name !== b.ent.name && old.owner !== b.owner) { n++; Life.addNews('compete', `🥊 ${b.ent.name} overtook ${old.ent.name}: it now sells the most ${GOODS[g].n.toLowerCase()} in town (${Math.round(sh * 100)}% of sales).`, [b.owner].filter(Boolean)); }
       }
       lead[g] = id;
     }
@@ -246,7 +246,7 @@ window.Company = Company;
 /* ---------- the market: rivals and market shares ---------- */
 Object.assign(Market, {
   appeal(pr) {
-    if (pr.b) return pr.b.priv && pr.b.ent ? Company.appeal(pr.b) : 1;
+    if (pr.b) return pr.b.priv && pr.b.ent ? Company.appeal(pr.b) : (pr.b.rep || 1);
     return pr.p ? 0.92 : 1;
   },
   /** a business's money from one good this month (its biggest good is its market) */

@@ -164,7 +164,7 @@ Object.assign(Gov, {
     this.panel.render = t => {
       const price = Gov.saleValue(b), buyer = Gov.privateBuyer(b, price);
       return render(t) + `<div class="card" style="margin-top:10px;flex-direction:row;gap:8px;text-align:left"><div style="flex:1"><b>🏷️ Sell to a citizen</b>
-        <div class="muted" style="font-size:12px">No permit needed. ${buyer ? `${esc(Life.name(buyer))} would buy it for ${tk(price)} and run it as ${esc(Life.bizNameFor(buyer, b.type))}.` : `Nobody has ${tk(price)} for it yet.`} The land goes with it; the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty.</div></div>
+        <div class="muted" style="font-size:12px">${buyer ? `${esc(Life.name(buyer))} would buy it for ${tk(price)} and run it as ${esc(Life.bizNameFor(buyer, b.type))}.` : `Nobody has ${tk(price)} for it yet.`} The land goes with it; the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty.</div></div>
         <button class="btn btn-sm btn-gold ${buyer ? '' : 'disabled'}" data-act="statePrivatize" data-id="${b.id}">Sell ${tkS(price)}</button></div>`;
     };
     this.renderPanel(false);
@@ -182,7 +182,7 @@ Object.assign(Gov, {
         return `<div class="frow"><span>${Life.dateStr(x.m)} · ${esc(x.n)}${who ? ` <span class="muted">(${esc(Life.name(who))})</span>` : x.by === 0 ? ' <span class="muted">(state)</span>' : ''}</span><b>${tkS(x.p)}</b></div>`;
       }).join('');
       return h + `<div class="section-title">🤝 Changed hands</div><div class="card" style="text-align:left;align-items:stretch">${rows}
-        <div class="muted" style="font-size:11px;margin-top:4px">Businesses and factories are bought and sold freely, without a permit; the new owner's family name goes on the sign.</div></div>`;
+        <div class="muted" style="font-size:11px;margin-top:4px">Businesses and factories change hands with the government's permission; the new owner's family name goes on the sign.</div></div>`;
     };
     this.renderPanel(false);
   };

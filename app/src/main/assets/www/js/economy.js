@@ -646,6 +646,7 @@ Object.assign(Life, {
       Market.construction(upkeep * 0.5);
       MoneyBook.flow('materials', -upkeep * 0.5);          // spare parts from outside
       const e = b.ent;
+      e.lastRev = Math.round(rev * 100) / 100;
       e.revY = (e.revY || 0) + rev; e.profY = (e.profY || 0) + profit - tax; e.costY = (e.costY || 0) + inputs + wages;
       b.mrev = 0; b.mcost = 0;
       if (this.alive(owner)) {
