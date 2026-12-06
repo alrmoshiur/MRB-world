@@ -171,6 +171,17 @@ const Fortune = {
 };
 window.Fortune = Fortune;
 
+/** a family: a married couple and the children who live with them (a grown child with a home of their own is a family of their own) */
+Life.familyKey = function (p) {
+  let h = p;
+  if (!p.spouse && this.livesWithParents(p)) {
+    const f = this.get(p.father), m = this.get(p.mother);
+    h = this.alive(f) && f.home === p.home ? f : this.alive(m) && m.home === p.home ? m : p;
+  }
+  const sp = h.spouse && this.get(h.spouse);
+  return h.g === 'f' && sp && this.alive(sp) ? sp.id : h.id;
+};
+
 /* ---------- government auctions: citizens send offers, the government chooses ----------
    The government can auction a state business, or any citizen's business.
    For 2 minutes citizens send their offers (each one their own price; they
@@ -259,24 +270,41 @@ const Auction = {
     if (!this.valid(a)) return this.void(a);
     const m = Life.month(), stamp = Gov.rate('stamp');
     if (a.st === 'open') {
-      const pool = this.bidders(a).sort(() => R.rnd() - 0.5).slice(0, 40);
+      // one offer per family: the citizens who could bid, grouped by family
+      const fams = new Map();
+      for (const p of this.bidders(a)) { const k = Life.familyKey(p); let l = fams.get(k); if (!l) fams.set(k, l = []); l.push(p); }
+      const own = a.owner && Life.get(a.owner);
+      if (own) fams.delete(Life.familyKey(own));                 // the owner's family does not bid for its own business
       let made = 0;
-      for (const p of pool) {
+      for (const k of [...fams.keys()].sort(() => R.rnd() - 0.5).slice(0, 40)) {
         if (made >= 4) break;
-        const mine = a.offers.find(o => o.p === p.id);
+        const members = fams.get(k);
+        // a family that has made its offer: only that member may raise it
+        const mine = a.offers.find(o => o.fam === k || (o.fam == null && members.some(q => q.id === o.p)));
         if (R.rnd() > (mine ? 0.12 : 0.35)) continue;
-        const most = Math.min(this.worthTo(p, a), p.bal / (1 + stamp) * 0.92);
+        let p = null, worth = 0;
+        if (mine) { p = Life.get(mine.p); if (!Life.alive(p)) continue; worth = this.worthTo(p, a); }
+        else {
+          // the family member for whom buying it pays best — and only if it pays at about the asking price
+          let bestV = 0;
+          for (const q of members) {
+            const w = this.worthTo(q, a), v = Math.min(w, q.bal / (1 + stamp) * 0.92);
+            if (w >= a.ask * 0.8 && v > bestV) { bestV = v; p = q; worth = w; }
+          }
+          if (!p) continue;
+        }
+        const most = Math.min(worth, p.bal / (1 + stamp) * 0.92);
         // each citizen sends their own price, a little under the most they would pay
         const amt = mine ? Math.min(Math.round(most), Math.round(mine.amt * (1.03 + R.rnd() * 0.07))) : Math.round(most * (0.82 + R.rnd() * 0.16));
         if (amt < a.ask * 0.5 || (mine && amt <= mine.amt)) continue;
-        if (mine) { mine.amt = amt; mine.m = m; mine.up = (mine.up || 0) + 1; }
+        if (mine) { mine.amt = amt; mine.m = m; mine.up = (mine.up || 0) + 1; mine.fam = k; }
         else {
           if (a.offers.length >= 14) {
             const low = a.offers.reduce((x, y) => (y.amt < x.amt ? y : x));
             if (low.amt >= amt) continue;
             a.offers.splice(a.offers.indexOf(low), 1);
           }
-          a.offers.push({ p: p.id, amt, m, why: this.pitch(p, a) });
+          a.offers.push({ p: p.id, amt, m, why: this.pitch(p, a), fam: k });
         }
         made++;
         Life.addEv(p, `${mine ? 'Raised my offer to' : 'Offered'} ${tk(amt)} for ${this.nameOf(a)} at the government's auction`);
@@ -363,7 +391,7 @@ const Auction = {
       <div class="frow"><span>Asking price</span><b>${tk(a.ask)}</b></div>
       <div class="frow"><span>Value</span><b>${tk(a.value)}</b></div>
       <div class="frow"><span>The money goes to</span>${seller ? UI.chipP(seller.id) : '<b>🏛️ the treasury</b>'}</div>
-      <div class="muted" style="font-size:12px">${offers.length ? `${offers.length} offer${offers.length > 1 ? 's' : ''}. Choose any of them${a.st === 'open' ? ', now or when the offers close' : ''}: the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty on top.` : 'No offers yet.'}</div>
+      <div class="muted" style="font-size:12px">${offers.length ? `${offers.length} offer${offers.length > 1 ? 's' : ''}, one per family (the member for whom it pays best). Choose any of them${a.st === 'open' ? ', now or when the offers close' : ''}: the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty on top.` : 'No offers yet.'}</div>
       ${offers.map(o => this.offerRow(a, o)).join('')}
       <div class="row" style="gap:8px;justify-content:flex-end;margin-top:4px"><button class="btn btn-sm btn-red" data-act="aucStop" data-id="${a.id}">Stop the auction</button></div></div>`;
   },

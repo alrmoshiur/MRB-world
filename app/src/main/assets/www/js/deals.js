@@ -214,9 +214,11 @@ const HomeAuction = {
     if (Life.alive(o)) Life.addEv(o, `The ${this.name(a)} goes to auction: opening price ${tk(a.reserve)}, the highest bid wins`);
     return a;
   },
+  /** has someone of this family already bid (on this auction, or on any home auction)? */
+  famBid(k, a) { return (a ? [a] : this.live()).some(x => x.bids.some(y => (y.fam ?? Life.familyKey(Life.get(y.p) || { id: y.p })) === k)); },
   bid(a, p, max) {
     const x = a.bids.find(y => y.p === p.id);
-    if (x) { x.max = Math.max(x.max, max); x.m = Life.month(); } else a.bids.push({ p: p.id, max, m: Life.month() });
+    if (x) { x.max = Math.max(x.max, max); x.m = Life.month(); } else a.bids.push({ p: p.id, max, m: Life.month(), fam: Life.familyKey(p) });
     p.hbid = a.id;
   },
   clearBids(a) { for (const x of a.bids) { const p = Life.get(x.p); if (p && p.hbid === a.id) delete p.hbid; } },
@@ -224,6 +226,7 @@ const HomeAuction = {
   tryBid(h) {
     const live = this.live().filter(a => !a.rental);
     if (!live.length) return false;
+    if (this.famBid(Life.familyKey(h))) return false;                // one bidder per family
     const fam = Life.nuclear(h), oldHome = Life.bmap.get(h.home), need = fam.length + (h.spouse ? 2 : 0);
     const curCap = oldHome ? Life.capacity(oldHome) : 0;
     const curShared = oldHome ? Life.residentsOf(oldHome).some(r => !fam.includes(r) && Life.ageM(r) >= 216) : true;
@@ -253,7 +256,7 @@ const HomeAuction = {
     for (const p of Life.living) {
       if (n >= 3) break;
       if ((p.cls ?? 1) < 3 || p.id === b.owner || p.plan || p.bal < a.reserve * (1 + stamp) || Life.ageM(p) < 28 * 12 || Life.ageM(p) >= 72 * 12 || R.rnd() > 0.2) continue;
-      if (a.bids.some(x => x.p === p.id)) continue;
+      if (this.famBid(Life.familyKey(p), a)) continue;                // one bidder per family
       const max = Math.round(Math.min(p.bal * 0.9 / (1 + stamp), Math.max(a.value * 0.8, rent * 10) * (0.9 + R.rnd() * 0.3)));
       if (max < a.reserve) continue;
       this.bid(a, p, max);
@@ -360,7 +363,7 @@ const HomeAuction = {
       <div class="frow"><span>Bidders</span><b>${a.bids.length}</b></div>
       <div class="frow"><span>Price now</span><b>${cur ? tk(cur) : 'no bid yet'}</b></div>
       ${tp && cur ? `<div class="frow"><span>Leading</span>${UI.chipP(tp.id)}</div>` : ''}
-      <div class="muted" style="font-size:12px">Homes are sold at auction on their own: ${a.rental ? 'investors bid for the rent it brings' : 'families who need a home bid'}, and when the time is up the highest bid wins, paying just above the second-highest. Unsold, the opening price comes down and it starts again.</div></div>`;
+      <div class="muted" style="font-size:12px">Homes are sold at auction on their own: ${a.rental ? 'investors bid for the rent it brings' : 'families who need a home bid'} (one bidder per family), and when the time is up the highest bid wins, paying just above the second-highest. Unsold, the opening price comes down and it starts again.</div></div>`;
   },
 };
 window.HomeAuction = HomeAuction;
