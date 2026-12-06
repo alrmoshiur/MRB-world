@@ -760,7 +760,13 @@ Object.assign(Life, {
   };
   // construction money flows into the economy (bricks + building workers)
   const baseHouse = Life.startHouse;
-  Life.startHouse = function (h, type, gx, gy, rental) { const b = baseHouse.call(this, h, type, gx, gy, rental); Market.construction(this.buildCost(type)); return b; };
+  Life.startHouse = function (h, type, gx, gy, rental) {
+    const b = baseHouse.call(this, h, type, gx, gy, rental);
+    // the builders get the price without the VAT (the VAT already went to the treasury)
+    const cost = this.buildCost(type), vat = cost * Gov.rate('vat') / (1 + Gov.rate('vat'));
+    Market.construction(cost - vat);
+    return b;
+  };
   const baseApprove = Life.approve;
   Life.approve = function (app) {
     const err = baseApprove.call(this, app);

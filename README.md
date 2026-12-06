@@ -4,6 +4,19 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.16: second chances, family likeness and who lives long
+- **A business in trouble gets a second chance under its new owner.** After an auction or any sale, customers give it another chance (part of its lost good name comes back at once); a buyer with money to spare renovates it (better machines and service, paid to the town's builders); and for two years a capable, hard-working owner wins its good name back month by month (a careless one hardly). The business panel shows "🔄 New owner: a second chance", and the news reports a business that has turned around. In a test a business at ★★ (×0.60) bought by a capable owner climbed to ★★★★ (×1.3) within two years.
+- **Children take after their parents.** Each trait (ambition, thrift, intelligence, sociability, risk-taking) comes from one parent or the mix of both, with only a little of their own: children now differ from their parents by about 10 points, against about 24 from a stranger. The profile says whom they take after ("🧬 Takes after the father in ambition, thrift; the mother in intelligence"). Young people often start working in a parent's trade or in the family business.
+- **Who lives long, who has many children:**
+  - Death mostly comes after 50; from then on it can come at any time, more likely every year. Very few die before 50 (illness, accidents, hunger).
+  - 🚀 Family lines whose wealth grows fastest (re-counted every year) have children closer together and live longer.
+  - 🪫 The very poor have children close together: their numbers grow.
+  - 🏠 The middle have fewer children and die younger: their numbers stay about steady.
+  - 💎 The rich have an ordinary number of children and live long.
+  - The town holds at most 20,000 people. From about 17,000 the death rate rises and fewer children are born; at 20,000 deaths are 2.5 times as likely and births a quarter, and above it births stop.
+  - The 📋 Registry ▸ Census shows births and deaths per 1,000 for each kind of family and the rising lines.
+- **Money book fix:** when a family built a house, the builders were paid the VAT that had already gone to the treasury, so money appeared from nowhere. Fixed: over five years the money book now traces all but about ৳5,000 of 2.3 crore.
+
 ## What's new in 10.15: people sell only when it pays; homes sold at automatic auctions
 - **A business is sold only for a reason that leaves the owner better off:** it has been losing money, the owner is in debt, the owner is old and has no child to take it over, the owner needs the money for a new business, or it earns little for what it is worth. A business that earns well (12% of its worth a year or more) is kept unless there is such a special reason. When the reason is gone (it makes money again, the debts are paid), the owner takes it off the market. The business panel says why it is for sale.
 - **Offers are accepted only when they pay:** an owner without a reason takes an offer only if it is more than the business would earn them over 10–12 years. A business that earns very well is not sold at all.

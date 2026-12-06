@@ -439,3 +439,91 @@ window.HomeAuction = HomeAuction;
     };
   }
 })();
+
+/* ---------- a business in trouble gets a second chance under its new owner ----------
+   When a business changes hands (at an auction, a sale or a private deal) the
+   new owner sets things right: customers give it another chance, a buyer with
+   money to spare renovates it (better machines and service), and for two years
+   a capable owner wins its good name back month by month. A careless owner
+   hardly helps. */
+const Turnaround = {
+  MONTHS: 24,
+  start(b, buyer, how) {
+    if (!b || !Life.alive(buyer)) return;
+    const m = Life.month(), rep0 = b.rep || 1, e = b.ent;
+    b.fresh = { m, by: buyer.id, rep0, how: how || 'sale' };
+    // customers give the new owner a chance
+    if (rep0 < 1) b.rep = +(rep0 + (1 - rep0) * 0.25).toFixed(3);
+    b.why = null;
+    // a buyer with money to spare renovates (paid to the town's builders)
+    const cost = Math.round(Life.bizCost(b.type) * 0.12 * 100) / 100;
+    let reno = false;
+    if (e && buyer.bal >= cost * 2) {
+      buyer.bal -= cost;
+      const vat = cost * Gov.rate('vat') / (1 + Gov.rate('vat'));
+      Gov.collect('vat', vat, 'Renovations');
+      if (Market.construction) Market.construction(cost - vat);
+      e.q = +R.clamp((e.q || 1) + 0.12, COMPANY.Q_MIN, COMPANY.Q_MAX).toFixed(3);
+      e.upM = m;
+      MoneyBook.move('reinvest', cost);
+      reno = true;
+    }
+    b.fresh.reno = reno;
+    Fortune.note(b, `🆕 New owner ${Life.name(buyer)}${reno ? ` renovated it (${tk(cost)})` : ''}: customers give it another chance`);
+    Life.addEv(buyer, `Took over ${Fortune.nameOf(b)}${reno ? ` and renovated it for ${tk(cost)}` : ''}: time to set things right`);
+  },
+  monthly() {
+    const m = Life.month();
+    for (const b of Game.s.buildings) {
+      const f = b.fresh;
+      if (!f) continue;
+      const o = b.priv ? Life.get(b.owner) : null;
+      if (!o || o.id !== f.by || !Fortune.commercial(b)) { delete b.fresh; continue; }
+      if (m - f.m >= this.MONTHS) {
+        const rep = b.rep || 1;
+        if (f.rep0 < 0.9 && rep >= 1) {
+          const star = r => Math.max(1, Math.min(5, Math.round((r - 0.5) / 1.1 * 4) + 1));
+          Fortune.note(b, `🔄 Turned around under ${Life.name(o)}: ${'★'.repeat(star(f.rep0))} → ${'★'.repeat(star(rep))}`);
+          Life.addNews('fortune', `🔄 Under its new owner ${Life.name(o)}, ${Fortune.nameOf(b)} has turned around: once in trouble, now customers like it again.`, [o.id]);
+        }
+        delete b.fresh;
+        continue;
+      }
+      // a capable owner wins the good name back; a careless one hardly
+      const s = o.tr ? (o.tr[2] + o.tr[0]) / 200 : 0.5;
+      const gain = 0.003 + s * 0.017;
+      if ((b.rep || 1) < 1.3) b.rep = +R.clamp((b.rep || 1) + gain, FORTUNE.REP_MIN, FORTUNE.REP_MAX).toFixed(3);
+      if (s >= 0.45 && b.why && b.why !== 'not enough workers') b.why = null;
+    }
+  },
+};
+window.Turnaround = Turnaround;
+
+(function wireTurnaround() {
+  const after = (b, owner0, buyer, how) => { if (b && b.owner !== owner0 && buyer && b.owner === buyer.id) { try { Turnaround.start(b, buyer, how); } catch (e) { console.error(e); } } };
+  const baseSell = Life.sellBusiness;
+  Life.sellBusiness = function (b, buyer, price, how) {
+    const o0 = b && b.owner, r = baseSell.apply(this, arguments);
+    after(b, o0, buyer, how);
+    return r;
+  };
+  const baseState = Gov.sellState;
+  Gov.sellState = function (b, buyer, price, how) {
+    const o0 = b && b.owner, r = baseState.apply(this, arguments);
+    if (!r) after(b, o0, buyer, how);
+    return r;
+  };
+  const baseMonthly = Fortune.monthly;
+  Fortune.monthly = function () {
+    const r = baseMonthly.apply(this, arguments);
+    try { Turnaround.monthly(); } catch (e) { console.error(e); }
+    return r;
+  };
+  const baseCard = Fortune.card;
+  Fortune.card = function (b) {
+    const h = baseCard.call(this, b), f = b && b.fresh;
+    if (!f) return h;
+    const left = Math.ceil(Math.max(0, (f.m + Turnaround.MONTHS - Life.month()) * LIFE.MONTH_MS / 60000));
+    return h.replace('<div class="frow"><span>Good name with customers</span>', `<div class="frow"><span>🔄 New owner: a second chance</span><small class="muted">${left} min left</small></div><div class="frow"><span>Good name with customers</span>`);
+  };
+})();
