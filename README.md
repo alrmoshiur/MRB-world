@@ -4,6 +4,13 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.15: people sell only when it pays; homes sold at automatic auctions
+- **A business is sold only for a reason that leaves the owner better off:** it has been losing money, the owner is in debt, the owner is old and has no child to take it over, the owner needs the money for a new business, or it earns little for what it is worth. A business that earns well (12% of its worth a year or more) is kept unless there is such a special reason. When the reason is gone (it makes money again, the debts are paid), the owner takes it off the market. The business panel says why it is for sale.
+- **Offers are accepted only when they pay:** an owner without a reason takes an offer only if it is more than the business would earn them over 10–12 years. A business that earns very well is not sold at all.
+- **Buyers pay only what it is worth to them:** up to about 8 years of what it earns (never far above its value), less for one that loses money, and only someone who knows the trade buys a business in trouble. Citizens' offers at the government's auctions follow the same rule.
+- **Houses and apartment blocks are sold at automatic auctions.** A house put up for sale goes to auction with an opening price; families who need a home bid (never more than building such a home would cost them), investors bid for apartment blocks for the rent they bring. After a minute the highest bid wins on its own, paying just above the second-highest bid. Unsold, the opening price comes down and it starts again. Landlords sell an apartment block only when they need the money, retire without children or it brings little rent. The house panel and the 🏢 Business ▸ 🔨 Auctions tab show the home auctions. (Businesses and factories are not auctioned automatically: only the government can auction them.)
+- **Money book fix:** the forest land the state buys for the town was not recorded, so about ৳60,000 a quarter showed as "not traced". It now shows as money that left the town.
+
 ## What's new in 10.14: the 🏢 Business hall
 - **A new 🏢 Business button** (bottom row, next to Permits) shows every business in town in one place:
   - **🏢 Overview:** how many private and state businesses there are, their sales a year, how many are growing or in decline, running auctions and the ones waiting for your choice, plus the best rated, the lowest rated and the most valuable.

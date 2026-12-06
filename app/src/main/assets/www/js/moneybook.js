@@ -6,7 +6,7 @@
      in:  exports sold to other towns, trade and storage fees, bank interest
           on savings, newcomers' savings, bills a failed business could not pay
      out: imports bought from other towns, building materials and machine parts
-          bought from outside, upkeep of state buildings
+          bought from outside, upkeep of state buildings, new forest land
    Each month the book compares the money at the start and at the end with the
    money that came in and went out. "Not traced" shows any difference, so a
    leak would be seen at once. The Government's 📒 Money tab shows the book. */
@@ -17,7 +17,7 @@ const MONEY_IN = {
   writeoff: 'Bills a failed business could not pay', wagesOther: 'Wages paid by other employers',
 };
 const MONEY_OUT = {
-  import: 'Imports from other towns', materials: 'Building materials & parts from outside', upkeep: 'Upkeep of state buildings', cars: 'Cars, fuel & repairs from outside', gone: 'Left town with people',
+  import: 'Imports from other towns', materials: 'Building materials & parts from outside', upkeep: 'Upkeep of state buildings', cars: 'Cars, fuel & repairs from outside', gone: 'Left town with people', forest: 'New land (forest) bought by the state',
 };
 const MONEY_MOVE = {
   wages: 'Wages & salaries', shopping: 'Shopping', tax: 'Taxes', draw: 'Profit paid to business owners', reinvest: 'Companies reinvesting', ownerIn: 'Owners covering losses',
@@ -81,6 +81,8 @@ window.MoneyBook = MoneyBook;
   Gov.spend = function (kind, amt) {
     const paid = baseSpend.apply(this, arguments);
     if (kind === 'upkeep' && paid > 0) MoneyBook.flow('upkeep', -paid);
+    // forest bought for the town from outside (its land becomes the state's)
+    else if (kind === 'landBuy' && paid > 0 && /forest/i.test(arguments[3] || '')) MoneyBook.flow('forest', -paid);
     return paid;
   };
   // newcomers bring their savings
