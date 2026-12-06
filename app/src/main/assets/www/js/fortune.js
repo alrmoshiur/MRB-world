@@ -171,16 +171,8 @@ const Fortune = {
 };
 window.Fortune = Fortune;
 
-/** a family: a married couple and the children who live with them (a grown child with a home of their own is a family of their own) */
-Life.familyKey = function (p) {
-  let h = p;
-  if (!p.spouse && this.livesWithParents(p)) {
-    const f = this.get(p.father), m = this.get(p.mother);
-    h = this.alive(f) && f.home === p.home ? f : this.alive(m) && m.home === p.home ? m : p;
-  }
-  const sp = h.spouse && this.get(h.spouse);
-  return h.g === 'f' && sp && this.alive(sp) ? sp.id : h.id;
-};
+/** a family at an auction is a family line (বংশ): everyone who carries the family name (wives join their husband's line) */
+Life.familyKey = function (p) { return (p && p.ln) || ''; };
 
 /* ---------- government auctions: citizens send offers, the government chooses ----------
    The government can auction a state business, or any citizen's business.
@@ -266,21 +258,34 @@ const Auction = {
     return R.rnd() < 0.5 ? 'jobs' : 'family';
   },
   /** a month of the auction */
+  /** one offer per family line, even after a bidder marries into a line that has already offered: the best offer stays */
+  dedupe(a) {
+    const best = new Map();
+    for (const o of a.offers) { const k = Life.familyKey(Life.get(o.p)); const b = best.get(k); if (!b || o.amt > b.amt) best.set(k, o); }
+    if (best.size === a.offers.length) return;
+    for (const o of a.offers) {
+      if (best.get(Life.familyKey(Life.get(o.p))) === o) continue;
+      const p = Life.get(o.p);
+      if (Life.alive(p)) Life.addEv(p, `Withdrew my offer for ${this.nameOf(a)}: my family already has one`);
+    }
+    a.offers = a.offers.filter(o => best.get(Life.familyKey(Life.get(o.p))) === o);
+  },
   step(a) {
     if (!this.valid(a)) return this.void(a);
+    this.dedupe(a);
     const m = Life.month(), stamp = Gov.rate('stamp');
     if (a.st === 'open') {
-      // one offer per family: the citizens who could bid, grouped by family
+      // one offer per family line: the citizens who could bid, grouped by their family name
       const fams = new Map();
       for (const p of this.bidders(a)) { const k = Life.familyKey(p); let l = fams.get(k); if (!l) fams.set(k, l = []); l.push(p); }
       const own = a.owner && Life.get(a.owner);
-      if (own) fams.delete(Life.familyKey(own));                 // the owner's family does not bid for its own business
+      if (own) fams.delete(Life.familyKey(own));                 // the owner's family line does not bid for its own business
       let made = 0;
       for (const k of [...fams.keys()].sort(() => R.rnd() - 0.5).slice(0, 40)) {
         if (made >= 4) break;
         const members = fams.get(k);
         // a family that has made its offer: only that member may raise it
-        const mine = a.offers.find(o => o.fam === k || (o.fam == null && members.some(q => q.id === o.p)));
+        const mine = a.offers.find(o => Life.familyKey(Life.get(o.p)) === k);
         if (R.rnd() > (mine ? 0.12 : 0.35)) continue;
         let p = null, worth = 0;
         if (mine) { p = Life.get(mine.p); if (!Life.alive(p)) continue; worth = this.worthTo(p, a); }
@@ -314,6 +319,7 @@ const Auction = {
   },
   /** no more offers: now the government chooses */
   closeOffers(a) {
+    this.dedupe(a);
     const m = Life.month();
     if (!a.offers.length) {
       a.st = 'lapsed'; a.decided = m;
@@ -391,7 +397,7 @@ const Auction = {
       <div class="frow"><span>Asking price</span><b>${tk(a.ask)}</b></div>
       <div class="frow"><span>Value</span><b>${tk(a.value)}</b></div>
       <div class="frow"><span>The money goes to</span>${seller ? UI.chipP(seller.id) : '<b>🏛️ the treasury</b>'}</div>
-      <div class="muted" style="font-size:12px">${offers.length ? `${offers.length} offer${offers.length > 1 ? 's' : ''}, one per family (the member for whom it pays best). Choose any of them${a.st === 'open' ? ', now or when the offers close' : ''}: the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty on top.` : 'No offers yet.'}</div>
+      <div class="muted" style="font-size:12px">${offers.length ? `${offers.length} offer${offers.length > 1 ? 's' : ''}, one per family line (the member for whom it pays best). Choose any of them${a.st === 'open' ? ', now or when the offers close' : ''}: the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty on top.` : 'No offers yet.'}</div>
       ${offers.map(o => this.offerRow(a, o)).join('')}
       <div class="row" style="gap:8px;justify-content:flex-end;margin-top:4px"><button class="btn btn-sm btn-red" data-act="aucStop" data-id="${a.id}">Stop the auction</button></div></div>`;
   },
