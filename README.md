@@ -4,6 +4,15 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.14: the 🏢 Business hall
+- **A new 🏢 Business button** (bottom row, next to Permits) shows every business in town in one place:
+  - **🏢 Overview:** how many private and state businesses there are, their sales a year, how many are growing or in decline, running auctions and the ones waiting for your choice, plus the best rated, the lowest rated and the most valuable.
+  - **👤 Private** and **🏛️ State:** every business with its owner, rating (★), trend (📈 ➖ 📉), staff, sales and value. Sort by value, rating, sales or staff; filter shops & services, factories or farms.
+  - **⭐ Top rated** and **⚠️ Low rated:** businesses ranked by their good name with customers.
+  - **🔨 Auctions:** every running auction with all its offers, ready for you to choose a buyer, and past auctions.
+- **Tap any business** to see its owner, rating, value, sales, profit, capital and staff, and start an auction right there (asking price 75%, 100% or 125% of its value). When offers are in, choose a buyer from the same screen.
+- A red number on the Business button shows how many auctions are waiting for your choice.
+
 ## What's new in 10.13: auctions where the government chooses the buyer
 - **Citizens send offers; you choose.** Put a business up for auction with an asking price (75%, 100% or 125% of its value). For 2 minutes citizens send their own price offers (some raise theirs later). Each offer shows who it is from, their class, whether they work in this trade, how many businesses they already run, what they promise ("Every worker keeps their job", "I know this trade inside out", "Give a young person a chance" …), the offer as a share of the value, and whether they can still pay. Choose **any** offer: the highest, or the one you like best. You can choose while offers are still coming in, or after they close (you have 20 minutes, then the auction ends without a sale). The other bidders hear that someone else was chosen.
 - **The government can auction any business.** State businesses, factories and farms: the money goes to the treasury. A citizen's business: the money goes to its owner (or to their heir if the owner dies during the auction); the buyer gets the business with its capital and its land. While a business is up for auction the owner cannot sell it any other way.

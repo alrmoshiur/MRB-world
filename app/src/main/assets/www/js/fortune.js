@@ -518,7 +518,10 @@ Object.assign(UI.acts, {
     UI.confirm(`Sell to ${p.fn}?`, `${Life.name(p)} buys ${Auction.nameOf(a)} for ${tk(o.amt)} (+ ${tk(stamp)} stamp duty to the treasury). The money goes to ${seller ? Life.name(seller) : 'the treasury'}.${best > o.amt ? ` There is a higher offer of ${tk(best)}.` : ''}${a.st === 'open' ? ' The auction ends now.' : ''}`, 'Sell', () => {
       const err = Auction.accept(a, pid);
       if (err) { UI.toast(err, '⚠️', true); Audio2.play('error'); UI.renderPanel(false); return; }
-      Audio2.play('coin'); UI.toast(`Sold to ${Life.name(p)}`, '🔨'); UI.closeSheet(); UI.updateHUD();
+      Audio2.play('coin'); UI.toast(`Sold to ${Life.name(p)}`, '🔨');
+      // inside the 🏢 Business hall the list stays open; elsewhere the panel closes
+      if (UI.panel && UI.panel.bizHall) UI.renderPanel(false); else UI.closeSheet();
+      UI.updateHUD();
     });
   },
   aucStop(d) {
