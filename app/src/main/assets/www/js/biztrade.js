@@ -32,7 +32,7 @@ Object.assign(Life, {
     const oldName = e.name, oldLine = o ? o.ln : null;
     if (this.alive(o)) {
       o.bal += price; o.incY = (o.incY || 0) + price; o.earned += price;
-      this.addEv(o, `Sold ${oldName} to ${this.name(buyer)} for ${tk(price)}${how === 'deal' ? ' (accepted an offer)' : ''}`);
+      this.addEv(o, how === 'auction' ? `The government auctioned ${oldName}: sold to ${this.name(buyer)} for ${tk(price)}, the money came to me` : `Sold ${oldName} to ${this.name(buyer)} for ${tk(price)}${how === 'deal' ? ' (accepted an offer)' : ''}`);
       if (o.job === b.id) o.job = null;
       this.touch(o);
     } else Gov.collect('estate', price);
@@ -47,7 +47,9 @@ Object.assign(Life, {
     this.touch(buyer);
     const other = oldLine && oldLine !== buyer.ln ? ` from the ${oldLine} family` : '';
     this.addEv(buyer, `Bought ${oldName}${other} for ${tk(price)} (+ ${tk(stamp)} stamp duty). It is now ${e.name}`);
-    this.addNews('bizsale', `${this.name(buyer)} bought ${oldName}${other} for ${tk(price)}${how === 'deal' ? ' after accepting an offer' : ''}, with the government's permission. It now belongs to the ${buyer.ln} family as ${e.name}. 🤝`, [buyer.id].concat(o ? [o.id] : []));
+    this.addNews('bizsale', how === 'auction'
+      ? `🔨 ${this.name(buyer)} bought ${oldName}${other} for ${tk(price)} at the government's auction; the money went to ${this.alive(o) ? this.name(o) : 'the treasury (no living owner)'}. It now belongs to the ${buyer.ln} family as ${e.name}.`
+      : `${this.name(buyer)} bought ${oldName}${other} for ${tk(price)}${how === 'deal' ? ' after accepting an offer' : ''}, with the government's permission. It now belongs to the ${buyer.ln} family as ${e.name}. 🤝`, [buyer.id].concat(o ? [o.id] : []));
     if (this._boV !== undefined) this._boV++; else this._boV = 1;
     this.buildIndex();
   },

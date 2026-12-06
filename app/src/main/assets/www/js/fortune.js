@@ -28,6 +28,7 @@ const FORTUNE = {
   REP_MIN: 0.5, REP_MAX: 1.6,
   EVENT_P: 0.012,          // chance of something happening to a business in a month
   AUCTION_MONTHS: 4,
+  AUCTION_DECIDE: 40,   // months the government has to choose a buyer (20 minutes)
 };
 NEWS_ICON.fortune = '📣';
 NEWS_ICON.auction = '🔨';
@@ -170,76 +171,214 @@ const Fortune = {
 };
 window.Fortune = Fortune;
 
-/* ---------- state auctions ---------- */
+/* ---------- government auctions: citizens send offers, the government chooses ----------
+   The government can auction a state business, or any citizen's business.
+   For 2 minutes citizens send their offers (each one their own price; they
+   may raise it once or twice). Then the government picks the buyer it likes:
+   the highest offer, or someone who knows the trade, or a young family.
+   A state business's money goes to the treasury; a citizen's business's money
+   goes to its owner. */
+const AUCTION_PITCH = {
+  knows: ['🛠️', 'I work in this trade and know it inside out.'],
+  many: ['🏢', 'I already run other businesses: this one will be in good hands.'],
+  grow: ['🚀', 'I will make it the biggest in town.'],
+  careful: ['🧮', 'I will run it carefully and keep it out of debt.'],
+  young: ['🌱', 'Give a young person a chance.'],
+  jobs: ['🤝', 'Every worker keeps their job.'],
+  family: ['👪', 'It will be a family business for generations.'],
+};
 const Auction = {
   get list() { return Game.s.auctions || (Game.s.auctions = []); },
-  open(b) { return this.list.find(a => a.bid === b.id && a.st === 'open'); },
+  /** still taking offers, or waiting for the government's choice */
+  live(a) { return a.st === 'open' || a.st === 'decide'; },
+  open(b) { return this.list.find(a => a.bid === b.id && this.live(this.norm(a))); },
+  byId(id) { const a = this.list.find(x => x.id === +id); return a && this.norm(a); },
+  /** auctions saved by v10.12 (the highest bid won) become offer auctions */
+  norm(a) {
+    if (a.offers) return a;
+    a.offers = []; a.owner = 0; a.ask = a.reserve || a.value;
+    for (const [pid, amt, m] of (a.bids || [])) if (!a.offers.some(o => o.p === pid)) a.offers.push({ p: pid, amt, m });
+    if (a.st === 'unsold') a.st = 'lapsed';
+    return a;
+  },
+  bld(a) { return Life.bmap.get(a.bid) || Game.s.buildings.find(x => x.id === a.bid); },
+  /** what it is worth to the seller: the state's price, or the owner's part of the company (value + capital) */
+  valueOf(b) { return b.priv ? Math.round(Company.worth(b) * (window.Stocks ? Stocks.ownerFrac(b) : 1)) : Gov.saleValue(b); },
+  nameOf(a) { return a.owner ? a.name : `the state ${BUILDINGS[a.type].name.toLowerCase()}`; },
+  canAuction(b) {
+    if (!b || b.cons !== undefined) return false;
+    return b.priv ? !!(b.ent && b.owner) : Gov.canPrivatize(b);
+  },
+  /** the building, if the auction can still go ahead */
+  valid(a) {
+    const b = this.bld(a);
+    if (!b) return null;
+    return a.owner ? (b.priv && b.ent && b.owner ? b : null) : (Gov.canPrivatize(b) ? b : null);
+  },
+  canPay(o) { const p = Life.get(o.p); return Life.alive(p) && p.bal >= o.amt * (1 + Gov.rate('stamp')); },
   start(b, frac) {
-    if (!Gov.canPrivatize(b)) return 'This cannot be sold to a citizen.';
+    if (!this.canAuction(b)) return 'This cannot be auctioned.';
     if (this.open(b)) return 'It is already up for auction.';
-    const value = Gov.saleValue(b), m = Life.month();
-    const a = { id: (Game.s.aucSeq = (Game.s.aucSeq || 0) + 1), bid: b.id, type: b.type, m, end: m + FORTUNE.AUCTION_MONTHS, value, reserve: Math.round(value * frac), top: null, bids: [], st: 'open' };
+    if (b.priv && Company.pendingSale(b)) return 'A sale of this business is waiting for your decision in the Permits Office.';
+    const value = this.valueOf(b), m = Life.month(), o = b.priv ? Life.get(b.owner) : null;
+    const a = { id: (Game.s.aucSeq = (Game.s.aucSeq || 0) + 1), bid: b.id, type: b.type, owner: o ? o.id : 0, name: b.ent ? b.ent.name : '', m, end: m + FORTUNE.AUCTION_MONTHS, value, ask: Math.round(value * frac), offers: [], st: 'open' };
     this.list.unshift(a);
-    if (this.list.length > 30) this.list.length = 30;
-    Life.addNews('auction', `🔨 The government put its ${BUILDINGS[b.type].name.toLowerCase()} up for auction. Lowest price: ${tk(a.reserve)}. Citizens can bid for 2 minutes.`, []);
-    Gov.log('🔨', `Auction opened: state ${BUILDINGS[b.type].name}`, a.reserve, 'in');
+    const done = this.list.filter(x => !this.live(x));
+    if (done.length > 20) Game.s.auctions = this.list.filter(x => this.live(x) || done.indexOf(x) < 20);
+    if (o) {
+      b.ent.forSale = 0;
+      Life.addEv(o, `The government put ${a.name} up for auction: the money from the sale will come to me`);
+      Life.addNews('auction', `🔨 The government put ${a.name} (owner: ${Life.name(o)}) up for auction. Asking price: ${tk(a.ask)}. Citizens can send offers for 2 minutes; the government chooses the buyer and the money goes to the owner.`, [o.id]);
+    } else Life.addNews('auction', `🔨 The government put its ${BUILDINGS[b.type].name.toLowerCase()} up for auction. Asking price: ${tk(a.ask)}. Citizens can send offers for 2 minutes; the government chooses the buyer.`, []);
+    Gov.log('🔨', `Auction opened: ${o ? a.name : 'state ' + BUILDINGS[b.type].name}`, a.ask, '');
     return null;
   },
   /** what a citizen would pay at most for it */
   worthTo(p, a) {
     const opp = Market.opportunity(a.type);
     const own = Life.jobType(p) === a.type ? 1.15 : 1;
-    return a.value * (0.75 + R.rnd() * 0.5) * (1 + R.clamp(opp, -0.3, 0.6) * 0.5) * own;
+    return a.value * (0.7 + R.rnd() * 0.6) * (1 + R.clamp(opp, -0.3, 0.6) * 0.5) * own;
   },
   bidders(a) {
-    const stamp = Gov.rate('stamp'), min = Math.max(a.reserve * 0.6, a.top ? a.top[1] * 1.04 : 0);
-    return Life.living.filter(p => Life.ageM(p) >= 22 * 12 && Life.ageM(p) < 66 * 12 && !p.plan && (!p.tr || p.tr[0] >= 30)
-      && p.bal >= min * (1 + stamp) && Life.businessesOf(p).length < 4);
+    const stamp = Gov.rate('stamp'), min = a.ask * 0.5 * (1 + stamp), o = a.owner ? Life.get(a.owner) : null;
+    return Life.living.filter(p => p.bal >= min && p.id !== a.owner && !(o && o.spouse === p.id) && Life.ageM(p) >= 22 * 12 && Life.ageM(p) < 70 * 12
+      && !p.plan && (!p.tr || p.tr[0] >= 30) && Life.businessesOf(p).length < 4);
   },
-  /** a month of bidding */
+  /** why a citizen wants it (they say so in their offer) */
+  pitch(p, a) {
+    const tr = p.tr || [50, 50, 50, 50, 50];
+    if (Life.jobType(p) === a.type) return 'knows';
+    if (Life.businessesOf(p).length >= 2) return 'many';
+    if (tr[0] >= 75) return 'grow';
+    if (tr[1] >= 70) return 'careful';
+    if (Life.age(p) < 32) return 'young';
+    return R.rnd() < 0.5 ? 'jobs' : 'family';
+  },
+  /** a month of the auction */
   step(a) {
+    if (!this.valid(a)) return this.void(a);
     const m = Life.month(), stamp = Gov.rate('stamp');
-    const pool = this.bidders(a).sort(() => R.rnd() - 0.5).slice(0, 30);
-    let rounds = 0;
-    for (const p of pool) {
-      if (rounds >= 6) break;
-      if (a.top && a.top[0] === p.id) continue;
-      const cur = a.top ? a.top[1] : 0;
-      const next = Math.round(Math.max(a.reserve * (a.top ? 0 : 1), cur * (1.04 + R.rnd() * 0.06), cur + 1));
-      const limit = Math.min(this.worthTo(p, a), p.bal / (1 + stamp) * 0.9);
-      if (next > limit || R.rnd() > 0.6) continue;
-      a.top = [p.id, next];
-      a.bids.unshift([p.id, next, m]);
-      if (a.bids.length > 12) a.bids.length = 12;
-      a.n = (a.n || 0) + 1;
-      rounds++;
-      Life.addEv(p, `Bid ${tk(next)} for the state ${BUILDINGS[a.type].name.toLowerCase()} at the government's auction`);
-    }
-    if (m >= a.end) this.close(a);
+    if (a.st === 'open') {
+      const pool = this.bidders(a).sort(() => R.rnd() - 0.5).slice(0, 40);
+      let made = 0;
+      for (const p of pool) {
+        if (made >= 4) break;
+        const mine = a.offers.find(o => o.p === p.id);
+        if (R.rnd() > (mine ? 0.12 : 0.35)) continue;
+        const most = Math.min(this.worthTo(p, a), p.bal / (1 + stamp) * 0.92);
+        // each citizen sends their own price, a little under the most they would pay
+        const amt = mine ? Math.min(Math.round(most), Math.round(mine.amt * (1.03 + R.rnd() * 0.07))) : Math.round(most * (0.82 + R.rnd() * 0.16));
+        if (amt < a.ask * 0.5 || (mine && amt <= mine.amt)) continue;
+        if (mine) { mine.amt = amt; mine.m = m; mine.up = (mine.up || 0) + 1; }
+        else {
+          if (a.offers.length >= 14) {
+            const low = a.offers.reduce((x, y) => (y.amt < x.amt ? y : x));
+            if (low.amt >= amt) continue;
+            a.offers.splice(a.offers.indexOf(low), 1);
+          }
+          a.offers.push({ p: p.id, amt, m, why: this.pitch(p, a) });
+        }
+        made++;
+        Life.addEv(p, `${mine ? 'Raised my offer to' : 'Offered'} ${tk(amt)} for ${this.nameOf(a)} at the government's auction`);
+      }
+      if (m >= a.end) this.closeOffers(a);
+    } else if (m - a.end > FORTUNE.AUCTION_DECIDE) this.lapse(a);
   },
-  /** the hammer falls: the highest bidder who can still pay buys it */
-  close(a, early) {
-    const b = Game.s.buildings.find(x => x.id === a.bid);
-    const name = BUILDINGS[a.type].name.toLowerCase();
-    a.decided = Life.month();
-    if (!b || !Gov.canPrivatize(b)) { a.st = 'void'; return 'It can no longer be sold.'; }
-    const stamp = Gov.rate('stamp');
-    for (const [pid, amt] of a.bids) {
-      if (amt < a.reserve && !early) break;
-      const p = Life.get(pid);
-      if (!Life.alive(p) || p.bal < amt * (1 + stamp)) continue;
-      const err = Gov.sellState(b, p, amt, 'auction');
-      if (err) continue;
-      a.st = 'sold'; a.price = amt; a.winner = pid;
-      Life.addNews('auction', `🔨 Sold! ${Life.name(p)} won the auction for the state ${name} with ${tk(amt)} (${a.n || 1} bid${(a.n || 1) > 1 ? 's' : ''}${amt > a.value ? `, ${tk(amt - a.value)} above its value` : ''}). It is now ${b.ent.name}.`, [pid]);
-      return null;
+  /** no more offers: now the government chooses */
+  closeOffers(a) {
+    const m = Life.month();
+    if (!a.offers.length) {
+      a.st = 'lapsed'; a.decided = m;
+      Life.addNews('auction', `🔨 Nobody sent an offer for ${this.nameOf(a)}. The auction ended without a sale.`, []);
+      return;
     }
-    a.st = 'unsold';
-    Life.addNews('auction', `🔨 The auction of the state ${name} ended without a sale: ${a.top ? `the highest bid, ${tk(a.top[1])}, was below the lowest price of ${tk(a.reserve)}` : 'nobody bid'}.`, []);
-    return 'No bidder could buy it.';
+    a.st = 'decide'; a.closed = m;
+    const amts = a.offers.map(o => o.amt), lo = Math.min(...amts), hi = Math.max(...amts), n = a.offers.length;
+    Life.addNews('auction', `🔨 Offers closed for ${this.nameOf(a)}: ${n} citizen${n > 1 ? 's' : ''} offered ${lo === hi ? tk(hi) : `${tk(lo)} to ${tk(hi)}`}. The government will choose the buyer.`, a.offers.map(o => o.p).slice(0, 6));
+    if (!Life.quiet) { UI.toast(`Offers are in for ${this.nameOf(a)}: choose a buyer (Permits Office)`, '🔨'); UI.updateHUD(); }
   },
-  cancel(a) { a.st = 'stopped'; a.decided = Life.month(); Life.addNews('auction', `🔨 The government stopped the auction of its ${BUILDINGS[a.type].name.toLowerCase()}.`, []); },
-  monthly() { for (const a of this.list.slice()) if (a.st === 'open') this.step(a); },
+  /** the government sells to the citizen it chose */
+  accept(a, pid) {
+    if (!this.live(a)) return 'This auction is over.';
+    const b = this.valid(a);
+    if (!b) { this.void(a); return 'It can no longer be sold.'; }
+    const o = a.offers.find(x => x.p === pid), p = o && Life.get(pid);
+    if (!o || !Life.alive(p)) return 'This citizen is no longer alive.';
+    const need = o.amt * (1 + Gov.rate('stamp'));
+    if (p.bal < need) return `${p.fn} no longer has ${tk(need)} (with stamp duty).`;
+    if (b.owner === pid) return `${p.fn} already owns it.`;
+    const name = this.nameOf(a), seller = a.owner ? Life.get(b.owner) : null;
+    if (a.owner) {
+      Life._saleOK = true;
+      try { Life.sellBusiness(b, p, o.amt, 'auction'); } finally { Life._saleOK = false; }
+    } else {
+      const err = Gov.sellState(b, p, o.amt, 'auction');
+      if (err) return err;
+    }
+    const n = a.offers.length, rank = 1 + a.offers.filter(x => x.amt > o.amt).length;
+    a.st = 'sold'; a.price = o.amt; a.winner = pid; a.decided = Life.month(); a.rank = rank; a.seller = seller ? seller.id : 0;
+    const which = n === 1 ? 'the only offer' : rank === 1 ? `the highest of ${n} offers` : `not the highest: number ${rank} of ${n} offers`;
+    if (a.owner) {
+      const nw = Life.news[0];
+      if (nw && nw.t === 'bizsale') nw.txt += ` The government chose this offer (${which}).`;
+    } else Life.addNews('auction', `🔨 Sold! The government chose ${Life.name(p)}'s offer of ${tk(o.amt)} for ${name} (${which}${o.amt > a.value ? `, ${tk(o.amt - a.value)} above its value` : ''}). It is now ${b.ent.name}.`, [pid]);
+    for (const x of a.offers) if (x.p !== pid) { const q = Life.get(x.p); if (Life.alive(q)) Life.addEv(q, `The government chose another buyer for ${name}; my offer of ${tk(x.amt)} was not taken`); }
+    return null;
+  },
+  cancel(a) {
+    a.st = 'stopped'; a.decided = Life.month();
+    const o = a.owner && Life.get(a.owner);
+    if (Life.alive(o)) Life.addEv(o, `The government stopped the auction of ${a.name}: it stays mine`);
+    Life.addNews('auction', `🔨 The government stopped the auction of ${this.nameOf(a)}${a.owner ? '; it stays with its owner' : ''}.`, []);
+  },
+  lapse(a) {
+    a.st = 'lapsed'; a.decided = Life.month();
+    Life.addNews('auction', `🔨 The government chose none of the offers for ${this.nameOf(a)} in time; the auction ended without a sale.`, []);
+  },
+  void(a) { a.st = 'void'; a.decided = Life.month(); },
+  monthly() { for (const a of this.list.slice()) if (this.live(this.norm(a))) this.step(a); },
+  waiting() { return this.list.filter(a => a.st === 'decide').length; },
+
+  /* ---------- the auction card on a business's panel ---------- */
+  card(b) {
+    const a = this.open(b), priv = !!b.priv;
+    if (!a) {
+      if (!this.canAuction(b)) return '';
+      const v = this.valueOf(b), o = priv && Life.get(b.owner);
+      const pend = priv && Company.pendingSale(b);
+      return `<div class="section-title">🔨 ${priv ? 'Government auction' : 'Auction it to citizens'}</div><div class="card" style="text-align:left;align-items:stretch;gap:6px">
+        <div class="muted" style="font-size:12px">${priv
+          ? `The government can put any business up for auction. Citizens send their offers for 2 minutes, then you choose the buyer you like best. The money goes to the owner${o ? `, ${esc(Life.name(o))}` : ''}; the buyer gets the business, its capital and its land.`
+          : 'Citizens send their offers for 2 minutes, then you choose the buyer you like best: not necessarily the highest offer. The money goes to the treasury and the land goes with it.'} Its value: ${tk(v)}.</div>
+        ${pend ? '<div class="muted" style="font-size:12px">⏳ A sale of this business is waiting for your decision in the Permits Office.</div>'
+          : `<div class="row wrap" style="gap:6px;justify-content:flex-end"><span class="muted" style="font-size:12px;align-self:center">Asking price:</span>
+          ${[0.75, 1, 1.25].map(f => `<button class="btn btn-sm ${f === 1 ? 'btn-green' : 'btn-gold'}" data-act="aucStart" data-id="${b.id}" data-f="${f}">${Math.round(f * 100)}% · ${tkS(v * f)}</button>`).join('')}</div>`}</div>`;
+    }
+    const m = Life.month(), secs = mo => Math.ceil(Math.max(0, mo * LIFE.MONTH_MS / 1000));
+    const seller = a.owner ? Life.get(b.owner) : null;
+    const offers = a.offers.slice().sort((x, y) => y.amt - x.amt);
+    const st = a.st === 'open' ? `Taking offers: ${secs(a.end - m)} s left` : `Offers closed: choose a buyer (${secs(a.end + FORTUNE.AUCTION_DECIDE - m)} s left)`;
+    return `<div class="section-title">🔨 Auction</div><div class="card" style="text-align:left;align-items:stretch;gap:4px">
+      <div class="frow"><span>${a.st === 'open' ? '⏳' : '👉'} ${esc(st)}</span></div>
+      <div class="frow"><span>Asking price</span><b>${tk(a.ask)}</b></div>
+      <div class="frow"><span>Value</span><b>${tk(a.value)}</b></div>
+      <div class="frow"><span>The money goes to</span>${seller ? UI.chipP(seller.id) : '<b>🏛️ the treasury</b>'}</div>
+      <div class="muted" style="font-size:12px">${offers.length ? `${offers.length} offer${offers.length > 1 ? 's' : ''}. Choose any of them${a.st === 'open' ? ', now or when the offers close' : ''}: the buyer pays ${Math.round(Gov.rate('stamp') * 100)}% stamp duty on top.` : 'No offers yet.'}</div>
+      ${offers.map(o => this.offerRow(a, o)).join('')}
+      <div class="row" style="gap:8px;justify-content:flex-end;margin-top:4px"><button class="btn btn-sm btn-red" data-act="aucStop" data-id="${a.id}">Stop the auction</button></div></div>`;
+  },
+  offerRow(a, o) {
+    const p = Life.get(o.p);
+    if (!p) return '';
+    const alive = Life.alive(p), ok = this.canPay(o), cls = WEALTH_CLASSES[p.cls ?? 1] || WEALTH_CLASSES[1];
+    const n = alive ? Life.businessesOf(p).length : 0, pi = AUCTION_PITCH[o.why] || null, pct = Math.round(o.amt / (a.value || 1) * 100);
+    const facts = [cls ? `${cls.icon} ${cls.name}` : '', Life.jobType(p) === a.type ? '🛠️ works in this trade' : '', n ? `🏢 owns ${n}` : '', o.up ? `raised ×${o.up}` : ''].filter(Boolean).join(' · ');
+    return `<div style="display:flex;gap:8px;align-items:center;border-top:1px solid rgba(128,128,128,.25);padding-top:6px;margin-top:2px">
+      <div style="flex:1;min-width:0">${UI.chipP(p.id)}<div class="muted" style="font-size:11px">${esc(facts)}</div>
+      ${pi ? `<div style="font-size:12px">${pi[0]} “${esc(pi[1])}”</div>` : ''}
+      <small class="muted">${pct}% of its value${!alive ? ' · ✝️ passed away' : !ok ? ' · ⚠️ cannot pay it now' : ''}</small></div>
+      <div style="text-align:right"><b>${tk(o.amt)}</b><div><button class="btn btn-sm btn-gold ${ok ? '' : 'disabled'}" data-act="aucAccept" data-id="${a.id}" data-p="${p.id}">🔨 Sell</button></div></div></div>`;
+  },
 };
 window.Auction = Auction;
 
@@ -287,12 +426,18 @@ Object.assign(Gov, {
   // the old direct sale uses the same path (and keeps the treasury's books)
   Gov.privatize = function (b) {
     if (!this.canPrivatize(b)) return 'This cannot be sold to a citizen.';
-    if (Auction.open(b)) return 'It is up for auction: wait for the auction to end, or stop it first.';
+    if (Auction.open(b)) return 'It is up for auction: choose a buyer from the offers, or stop the auction first.';
     const price = this.saleValue(b), buyer = this.privateBuyer(b, price);
     if (!buyer) return `No citizen has ${tk(price * (1 + this.rate('stamp')))} to buy it right now.`;
     return this.sellState(b, buyer, price, 'direct');
   };
-  // panels: business health, and the auction on the state's panel
+  // a business up for auction is not sold any other way (offers and listings wait)
+  const baseAsk = Company.askSale;
+  Company.askSale = function (b, buyer, price, how) {
+    if (b && Auction.open(b)) return false;
+    return baseAsk.apply(this, arguments);
+  };
+  // panels: business health, and the government's auction
   const baseEnt2 = UI.openEnterprise;
   UI.openEnterprise = function (b, ...rest) {
     baseEnt2.call(this, b, ...rest);
@@ -302,7 +447,8 @@ Object.assign(Gov, {
       const h = render(t);
       const cut = h.indexOf('<div class="section-title">🏦 The company</div>');
       const card = Fortune.card(b);
-      return cut > 0 ? h.slice(0, cut) + card + h.slice(cut) : h + card;
+      const out = cut > 0 ? h.slice(0, cut) + card + h.slice(cut) : h + card;
+      return b.priv && b.ent ? out + Auction.card(b) : out;
     };
     this.renderPanel(false);
   };
@@ -315,32 +461,11 @@ Object.assign(Gov, {
       let h = render(t);
       if (Fortune.commercial(b)) h += Fortune.card(b);
       else if (b.closed) h += `<div class="card" style="margin-top:10px;text-align:left"><div class="muted" style="font-size:12px">🏚️ Closed: the business that was here went bankrupt. A citizen who buys it opens it again.</div></div>`;
-      if (!Gov.canPrivatize(b)) return h;
-      const a = Auction.open(b);
-      if (a) {
-        const left = Math.max(0, (a.end - Life.month()) * LIFE.MONTH_MS / 1000);
-        const top = a.top && Life.get(a.top[0]);
-        h += `<div class="section-title">🔨 Auction</div><div class="card" style="text-align:left;align-items:stretch;gap:4px">
-          <div class="frow"><span>Ends in</span><b>${Math.ceil(left)} s</b></div>
-          <div class="frow"><span>Lowest price</span><b>${tk(a.reserve)}</b></div>
-          <div class="frow"><span>Highest bid</span><b>${a.top ? `${tk(a.top[1])}` : 'no bids yet'}</b></div>
-          ${top ? `<div class="frow"><span>Highest bidder</span>${UI.chipP(top.id)}</div>` : ''}
-          ${a.bids.slice(1, 6).map(([pid, x]) => `<div class="frow"><span class="muted" style="font-size:12px">${esc(Life.name(Life.get(pid)))}</span><small class="muted">${tk(x)}</small></div>`).join('')}
-          <div class="row" style="gap:8px;justify-content:flex-end;margin-top:4px">
-            <button class="btn btn-sm btn-red" data-act="aucStop" data-id="${a.id}">Stop</button>
-            ${a.top ? `<button class="btn btn-sm btn-gold" data-act="aucSell" data-id="${a.id}">🔨 Sell now ${tkS(a.top[1])}</button>` : ''}</div></div>`;
-      } else {
-        const v = Gov.saleValue(b);
-        h += `<div class="section-title">🔨 Auction it to citizens</div><div class="card" style="text-align:left;align-items:stretch;gap:6px">
-          <div class="muted" style="font-size:12px">Citizens with savings bid against each other for 2 minutes. The highest bid at or above your lowest price buys it: the money goes to the treasury and the land goes with it. Its value: ${tk(v)}.</div>
-          <div class="row wrap" style="gap:6px;justify-content:flex-end"><span class="muted" style="font-size:12px;align-self:center">Lowest price:</span>
-          ${[0.5, 0.75, 1, 1.25].map(f => `<button class="btn btn-sm ${f === 1 ? 'btn-green' : 'btn-gold'}" data-act="aucStart" data-id="${b.id}" data-f="${f}">${Math.round(f * 100)}% · ${tkS(v * f)}</button>`).join('')}</div></div>`;
-      }
-      return h;
+      return Gov.canPrivatize(b) ? h + Auction.card(b) : h;
     };
     this.renderPanel(false);
   };
-  // the Permits Office lists the state's auctions
+  // the Permits Office lists the government's auctions
   const basePermits = UI.openPermits;
   UI.openPermits = function () {
     basePermits.call(this);
@@ -349,11 +474,21 @@ Object.assign(Gov, {
     this.panel.render = t => {
       const h = render(t), list = Auction.list;
       if (!list.length) return h;
-      const open = list.filter(a => a.st === 'open'), done = list.filter(a => a.st !== 'open').slice(0, 8);
-      let s = `<div class="section-title">🔨 State auctions</div>`;
-      s += open.map(a => `<button class="prow" data-act="aucOpen" data-id="${a.bid}"><span class="pe"><img src="${UI.thumb(a.type)}" style="width:34px;height:28px;object-fit:contain"></span>
-        <span class="pn"><b>State ${esc(BUILDINGS[a.type].name)}</b><small>Ends in ${Math.ceil(Math.max(0, (a.end - Life.month()) * LIFE.MONTH_MS / 1000))} s · lowest ${tkS(a.reserve)} · ${a.n || 0} bids</small></span><span class="pb">${a.top ? tkS(a.top[1]) : '—'}</span></button>`).join('');
-      s += done.map(a => `<div class="news"><span class="ni">${a.st === 'sold' ? '🔨' : '⌛'}</span><div><small>${Life.dateStr(a.decided || a.m)}</small><div>State ${esc(BUILDINGS[a.type].name)} — ${a.st === 'sold' ? `sold to ${esc(Life.name(Life.get(a.winner)))} for ${tk(a.price)}` : a.st === 'stopped' ? 'auction stopped' : 'not sold'}</div></div></div>`).join('');
+      list.forEach(a => Auction.norm(a));
+      const m = Life.month(), secs = mo => Math.ceil(Math.max(0, mo * LIFE.MONTH_MS / 1000));
+      const live = list.filter(a => Auction.live(a)).sort((x, y) => (x.st === 'decide' ? 0 : 1) - (y.st === 'decide' ? 0 : 1));
+      const done = list.filter(a => !Auction.live(a) && a.st !== 'void').slice(0, 8);
+      const title = a => a.owner ? esc(a.name) : `State ${esc(BUILDINGS[a.type].name)}`;
+      let s = `<div class="section-title">🔨 Government auctions${Auction.waiting() ? ` · ${Auction.waiting()} waiting for you` : ''}</div>`;
+      s += live.map(a => {
+        const best = a.offers.length ? Math.max(...a.offers.map(o => o.amt)) : 0;
+        const sub = a.st === 'decide' ? `👉 Choose a buyer · ${a.offers.length} offers` : `Offers close in ${secs(a.end - m)} s · ${a.offers.length} offers`;
+        return `<button class="prow" data-act="aucOpen" data-id="${a.bid}"><span class="pe"><img src="${UI.thumb(a.type)}" style="width:34px;height:28px;object-fit:contain"></span>
+        <span class="pn"><b>${title(a)}</b><small>${sub} · asking ${tkS(a.ask)}${a.owner ? ' · money to the owner' : ''}</small></span><span class="pb">${best ? tkS(best) : '—'}</span></button>`;
+      }).join('');
+      s += done.map(a => `<div class="news"><span class="ni">${a.st === 'sold' ? '🔨' : '⌛'}</span><div><small>${Life.dateStr(a.decided || a.m)}</small><div>${title(a)} — ${a.st === 'sold'
+        ? `sold to ${esc(Life.name(Life.get(a.winner)))} for ${tk(a.price)}${a.offers && a.offers.length > 1 ? ` (offer ${a.rank || 1} of ${a.offers.length})` : ''}`
+        : a.st === 'stopped' ? 'auction stopped' : 'not sold'}</div></div></div>`).join('');
       return h + s;
     };
     this.renderPanel(false);
@@ -364,22 +499,31 @@ Object.assign(UI.acts, {
   aucStart(d) {
     const b = UI.byId(d.id);
     if (!b) return;
-    const err = Auction.start(b, +d.f);
-    if (err) { UI.toast(err, '⚠️', true); Audio2.play('error'); return; }
-    Audio2.play('coin'); UI.toast('Up for auction: citizens are bidding', '🔨'); UI.renderPanel(false);
-  },
-  aucSell(d) {
-    const a = Auction.list.find(x => x.id === +d.id);
-    if (!a || a.st !== 'open') return;
-    UI.confirm('Sell now?', `The highest bidder buys it for ${tk(a.top[1])}, even if that is below your lowest price.`, 'Sell', () => {
-      const err = Auction.close(a, true);
+    const go = () => {
+      const err = Auction.start(b, +d.f);
       if (err) { UI.toast(err, '⚠️', true); Audio2.play('error'); return; }
-      Audio2.play('coin'); UI.toast('Sold at auction', '🔨'); UI.closeSheet(); UI.updateHUD();
+      Audio2.play('coin'); UI.toast('Up for auction: citizens are sending offers', '🔨'); UI.renderPanel(false);
+    };
+    if (!b.priv) return go();
+    const o = Life.get(b.owner);
+    UI.confirm('Auction this business?', `${b.ent.name} belongs to ${o ? Life.name(o) : 'a citizen'}. Citizens will send offers and you choose the buyer. The money goes to the owner, not the treasury.`, 'Auction', go);
+  },
+  aucAccept(d) {
+    const a = Auction.byId(d.id), pid = +d.p;
+    if (!a || !Auction.live(a)) return;
+    const o = a.offers.find(x => x.p === pid), p = o && Life.get(pid);
+    if (!p) return;
+    const best = Math.max(...a.offers.map(x => x.amt)), seller = a.owner ? Life.get((Auction.bld(a) || {}).owner) : null;
+    const stamp = o.amt * Gov.rate('stamp');
+    UI.confirm(`Sell to ${p.fn}?`, `${Life.name(p)} buys ${Auction.nameOf(a)} for ${tk(o.amt)} (+ ${tk(stamp)} stamp duty to the treasury). The money goes to ${seller ? Life.name(seller) : 'the treasury'}.${best > o.amt ? ` There is a higher offer of ${tk(best)}.` : ''}${a.st === 'open' ? ' The auction ends now.' : ''}`, 'Sell', () => {
+      const err = Auction.accept(a, pid);
+      if (err) { UI.toast(err, '⚠️', true); Audio2.play('error'); UI.renderPanel(false); return; }
+      Audio2.play('coin'); UI.toast(`Sold to ${Life.name(p)}`, '🔨'); UI.closeSheet(); UI.updateHUD();
     });
   },
   aucStop(d) {
-    const a = Auction.list.find(x => x.id === +d.id);
-    if (!a || a.st !== 'open') return;
+    const a = Auction.byId(d.id);
+    if (!a || !Auction.live(a)) return;
     Auction.cancel(a); Audio2.play('close'); UI.renderPanel(false);
   },
   aucOpen(d) { const b = UI.byId(d.id); if (b) { UI.closeSheet(); UI.openBuilding(b); } },

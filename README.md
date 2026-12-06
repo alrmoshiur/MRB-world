@@ -4,6 +4,11 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.13: auctions where the government chooses the buyer
+- **Citizens send offers; you choose.** Put a business up for auction with an asking price (75%, 100% or 125% of its value). For 2 minutes citizens send their own price offers (some raise theirs later). Each offer shows who it is from, their class, whether they work in this trade, how many businesses they already run, what they promise ("Every worker keeps their job", "I know this trade inside out", "Give a young person a chance" …), the offer as a share of the value, and whether they can still pay. Choose **any** offer: the highest, or the one you like best. You can choose while offers are still coming in, or after they close (you have 20 minutes, then the auction ends without a sale). The other bidders hear that someone else was chosen.
+- **The government can auction any business.** State businesses, factories and farms: the money goes to the treasury. A citizen's business: the money goes to its owner (or to their heir if the owner dies during the auction); the buyer gets the business with its capital and its land. While a business is up for auction the owner cannot sell it any other way.
+- The 📝 Permits Office lists all auctions, with the ones waiting for your choice first. Auctions started in 10.12 carry on as offer auctions.
+
 ## What's new in 10.12: businesses rise and fall; the state auctions its businesses
 - **Every business has ups and downs.** Each business (private or state) has a good name with its customers, and it changes by itself every month:
   - growing sales bring more customers (word of mouth); falling sales drive them away;
