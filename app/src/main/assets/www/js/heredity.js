@@ -11,6 +11,9 @@
        – the very poor: many children (their numbers grow);
        – the middle: numbers stay steady, but they die younger;
        – the rich: an ordinary number of children, long lives.
+     And by the size of the family line: the two biggest lines have fewer
+     children (every couple still has at least one) and die sooner; lines
+     smaller than most have more children and live longer.
    • The town holds at most 20,000 people. From about 17,000 people the death
      rate rises and fewer children are born; at 20,000 far fewer. */
 'use strict';
@@ -23,7 +26,15 @@ const DEMO = {
   FERT: { rise: 1.5, poor: 1.5, mid: 0.6, rich: 0.85 },
   MORT: { rise: 0.7, poor: 1.1, mid: 1.5, rich: 0.85 },
   GAP: { rise: 10, poor: 10, mid: 24, rich: 16 },   // months between children (the poor and rising families have them closer together)
+  // the size of the family line: the two biggest lines have few children and die sooner, small lines the opposite
+  LINE: {
+    big: { fert: 0.4, gap: 2.5, p: 0.5, mort: 1.5 },     // after the first child (every couple has at least one)
+    small: { fert: 1.3, gap: 0.8, p: 1.2, mort: 0.75 },
+    mid: { fert: 1, gap: 1, p: 1, mort: 1 },
+  },
+  BIG_LINES: 2,
 };
+const LINE_TIERS = { big: { i: '👑', n: 'The two biggest family lines' }, mid: { i: '👥', n: 'Middle-sized lines' }, small: { i: '🌱', n: 'Small lines' } };
 const DEMO_GROUPS = {
   rise: { i: '🚀', n: 'Rising families' }, poor: { i: '🪫', n: 'The very poor' },
   mid: { i: '🏠', n: 'The middle' }, rich: { i: '💎', n: 'The rich' },
@@ -35,7 +46,22 @@ const Demo = {
     if (!L.demo) { L.demo = { rising: [], snap: null, y: this.blank(), lastY: null }; this.findRising(true); }
     return L.demo;
   },
-  blank() { return { b: { rise: 0, poor: 0, mid: 0, rich: 0 }, d: { rise: 0, poor: 0, mid: 0, rich: 0 }, young: 0 }; },
+  blank() { return { b: { rise: 0, poor: 0, mid: 0, rich: 0 }, d: { rise: 0, poor: 0, mid: 0, rich: 0 }, young: 0, lb: { big: 0, mid: 0, small: 0 }, ld: { big: 0, mid: 0, small: 0 } }; },
+  /** the family lines by size (counted once a month): big = the two biggest, small = below the median line */
+  lines() {
+    const k = Life.month() + ':' + Life.livingCount;
+    if (this._lk === k) return this._l;
+    const n = new Map();
+    for (const p of Life.living) n.set(p.ln, (n.get(p.ln) || 0) + 1);
+    const sorted = [...n.entries()].sort((a, b) => b[1] - a[1]);
+    const big = new Set(sorted.slice(0, DEMO.BIG_LINES).map(x => x[0]));
+    const sizes = sorted.map(x => x[1]), median = sizes.length ? sizes[sizes.length >> 1] : 0;
+    const tier = new Map();
+    for (const [ln, c] of sorted) tier.set(ln, big.has(ln) ? 'big' : c < median ? 'small' : 'mid');
+    this._lk = k; this._l = { n, tier, big: [...big], median };
+    return this._l;
+  },
+  tier(p) { return this.lines().tier.get(p.ln) || 'mid'; },
   risingSet() { const D = this.D; if (this._rk !== D.rising) { this._rk = D.rising; this._rs = new Set(D.rising); } return this._rs; },
   group(p) {
     if (this.risingSet().has(p.ln)) return 'rise';
@@ -83,9 +109,10 @@ const Demo = {
   },
   newYear() {
     const D = this.D;
-    const n = { rise: 0, poor: 0, mid: 0, rich: 0 };
+    const n = { rise: 0, poor: 0, mid: 0, rich: 0 }, ln = { big: 0, mid: 0, small: 0 };
+    for (const p of Life.living) ln[this.tier(p)]++;
     for (const p of Life.living) n[this.group(p)]++;
-    D.lastY = Object.assign(D.y, { n, m: Life.month(), fill: +this.fill().toFixed(3) });
+    D.lastY = Object.assign(D.y, { n, ln, big: this.lines().big.slice(), m: Life.month(), fill: +this.fill().toFixed(3) });
     D.y = this.blank();
     this.findRising(false);
   },
@@ -145,10 +172,11 @@ window.Demo = Demo;
       const a = this.ageM(p);
       let die = false;
       if (a < 50 * 12) die = a >= p.life + bonus || R.rnd() < Demo.monthQ(a);           // hunger can shorten a life
-      else die = a >= p.life + bonus + 25 * 12 || R.rnd() < Demo.monthQ(a) * DEMO.MORT[Demo.group(p)] * dp * hosp;
+      else die = a >= p.life + bonus + 25 * 12 || R.rnd() < Demo.monthQ(a) * DEMO.MORT[Demo.group(p)] * DEMO.LINE[Demo.tier(p)].mort * dp * hosp;
       if (!die) continue;
       const g = Demo.group(p);
       D.y.d[g]++; if (a < 50 * 12) D.y.young++;
+      if (D.y.ld) D.y.ld[Demo.tier(p)]++;
       this.die(p);
     }
   };
@@ -165,8 +193,11 @@ window.Demo = Demo;
       if (w.g !== 'f' || !w.spouse || w.due != null) continue;
       const a = this.ageM(w);
       if (a < LIFE.FERTILE_MIN * 12 || a > LIFE.FERTILE_MAX * 12) continue;
-      const g = Demo.group(w), f = DEMO.FERT[g];
-      if (w.kids.length >= Math.round(w.wantKids * f * (0.5 + 0.5 * bp)) || m - w.lastBirth < DEMO.GAP[g] * (1 + (1 - bp) * 2)) continue;
+      const g = Demo.group(w);
+      // the line's size: a couple of a big line still has its first child as usual
+      const ln = w.kids.length ? DEMO.LINE[Demo.tier(w)] : DEMO.LINE.mid;
+      const f = DEMO.FERT[g] * ln.fert;
+      if (w.kids.length >= Math.max(1, Math.round(w.wantKids * f * (0.5 + 0.5 * bp))) || m - w.lastBirth < DEMO.GAP[g] * ln.gap * (1 + (1 - bp) * 2)) continue;
       const h = this.get(w.spouse);
       if (!this.alive(h)) continue;
       let houseF = 0.7;
@@ -175,7 +206,7 @@ window.Demo = Demo;
         const occ = this.residentsOf(b).length, c = b ? this.capacity(b) : 0;
         houseF = occ < c ? 1 : occ <= c * 1.5 ? 0.9 : 0.75;
       }
-      if (R.rnd() < 0.32 * houseF * Math.max(0.85, happyF) * bp * f) { w.due = m + 9; w.pregBy = h.id; this.addEv(w, 'Expecting a baby 🤰'); }
+      if (R.rnd() < 0.32 * houseF * Math.max(0.85, happyF) * bp * DEMO.FERT[g] * ln.p) { w.due = m + 9; w.pregBy = h.id; this.addEv(w, 'Expecting a baby 🤰'); }
     }
   };
   // count the births of each kind of family
@@ -184,7 +215,7 @@ window.Demo = Demo;
     const m = this.month(), moms = this.living.filter(w => w.due != null && w.due <= m && w.dead == null).map(w => [w, w.kids.length]);
     const r = baseBirths.apply(this, arguments);
     const D = Demo.D;
-    for (const [w, k] of moms) { const n = w.kids.length - k; if (n > 0) D.y.b[Demo.group(w)] += n; }
+    for (const [w, k] of moms) { const n = w.kids.length - k; if (n > 0) { D.y.b[Demo.group(w)] += n; if (D.y.lb) D.y.lb[Demo.tier(w)] += n; } }
     return r;
   };
   // the family trade
@@ -211,6 +242,10 @@ window.Demo = Demo;
       ${fill >= DEMO.PRESSURE_FROM ? `<div class="frow"><span>Crowding</span><b style="color:var(--red)">deaths ×${dp.toFixed(1)} · births ×${bp.toFixed(2)}</b></div>` : ''}
       ${Y && Y.n ? Object.keys(DEMO_GROUPS).map(g => { const n = Y.n[g] || 0, k = n ? 1000 / n : 0; return `<div class="frow"><span>${DEMO_GROUPS[g].i} ${DEMO_GROUPS[g].n} (${fmt(n)})</span><b>${Math.round(Y.b[g] * k)} born · ${Math.round(Y.d[g] * k)} died <small class="muted">per 1,000 last year</small></b></div>`; }).join('') + `<div class="frow"><span>Died before 50 last year</span><b>${Y.young}</b></div>` : '<div class="muted" style="font-size:12px">The figures appear after the first full year.</div>'}
       ${D.rising.length ? `<div class="muted" style="font-size:12px">🚀 Rising now: ${D.rising.slice(0, 12).map(esc).join(', ')}${D.rising.length > 12 ? ' …' : ''}</div>` : ''}</div>`;
+    const Ls = Demo.lines();
+    h += `<div class="section-title">👑 Big and small family lines</div><div class="card" style="text-align:left;align-items:stretch;gap:4px">
+      <div class="muted" style="font-size:12px">The two biggest family lines have fewer children (every couple still has at least one) and die sooner; lines smaller than most have more children and live longer. Biggest now: ${Ls.big.map(l => `${esc(l)} (${fmt(Ls.n.get(l) || 0)})`).join(', ')} · half the lines have fewer than ${fmt(Ls.median)} people.</div>
+      ${Y && Y.ln && Y.lb ? Object.keys(LINE_TIERS).map(t => { const n = Y.ln[t] || 0, k = n ? 1000 / n : 0; return `<div class="frow"><span>${LINE_TIERS[t].i} ${LINE_TIERS[t].n} (${fmt(n)})</span><b>${Math.round(Y.lb[t] * k)} born · ${Math.round(Y.ld[t] * k)} died <small class="muted">per 1,000 last year</small></b></div>`; }).join('') : '<div class="muted" style="font-size:12px">The figures appear after the next full year.</div>'}</div>`;
     return h;
   };
   // the profile: who a person takes after

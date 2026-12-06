@@ -4,6 +4,12 @@ A living-society simulation for Android. Real citizens are born, marry, work, bu
 
 **Download:** [`dist/MRB-World-v10.4.1.apk`](dist/MRB-World-v10.4.1.apk). Requires Android 7.0 or newer. Enable *Install unknown apps* for your browser or file manager, then open the APK.
 
+## What's new in 10.19: big family lines grow slower, small lines faster
+- **The two biggest family lines** (by number of living members) have fewer children and die sooner: after their first child (every couple still has at least one) couples want fewer children and have them further apart, and death after 50 is 1.5 times as likely.
+- **Small family lines** (smaller than half of all lines) have more children, closer together, and death is only three quarters as likely.
+- So no line can take over the town: in a 5-year test the two biggest lines went from 31% to 29% of the town (and a new line became one of the two biggest), with 11–21 births per 1,000 a year against about 36 in middle-sized lines and up to 80 in small lines.
+- The 📋 Registry ▸ Census shows the two biggest lines and the births and deaths per 1,000 for big, middle-sized and small lines.
+
 ## What's new in 10.18: one bidder per family line at auctions
 - **Each family line (বংশ) takes part in an auction with one person at most.** A family line is everyone who carries the family name (all the Uddins; wives join their husband's line). The line joins only if buying pays for one of its members (they value it at 80% of the asking price or more), and then the member for whom it pays best makes the offer; only that member can raise it later. If a bidder marries into a line that has already offered, only the line's best offer stays. The owner's own line does not bid for its business. The automatic home auctions follow the same rule: one bid per family line on each home.
 
